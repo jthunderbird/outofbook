@@ -8,7 +8,7 @@
 // rim shade, fewer frames, as the consoles had).
 import { Sprite, darken, tones } from "./kit2d";
 import type { Anim } from "./action";
-import { CLIPS, type Pose } from "./clips";
+import { CLIPS, type Clip, type Pose } from "./clips";
 import type { Pal, Role } from "./palettes";
 
 export type PixelEra = 8 | 16;
@@ -29,23 +29,32 @@ export const ANIMS: Record<Role, Anim[]> = {
 /** Cycles per second of the looping animations. */
 export const CYCLE: Record<Role, number> = { k: 1.35, q: 1.35, b: 1.35, n: 1.5, r: 1, p: 1.35 };
 
-const INK = "#17111f";
-type P = [number, number];
-const U = 28; // 3D units to sprite pixels
+export const INK = "#17111f";
+export type P = [number, number];
+export const U = 28; // 3D units to sprite pixels
+
+/** A tribe's animation tables: its clips, the animations each piece has and the cycles per second of its loops. */
+export interface Moves {
+  clips: Record<Role, Record<Anim, Clip>>;
+  anims: Record<Role, Anim[]>;
+  cycle: Record<Role, number>;
+}
+export const STORM_MOVES: Moves = { clips: CLIPS, anims: ANIMS, cycle: CYCLE };
 
 /** The clip for a frame: loops sample a stretch of the clock, the rest sample their progress. */
-export function poseFor(era: PixelEra, role: Role, anim: Anim, f: number): Pose {
-  if (!ANIMS[role].includes(anim)) anim = "idle";
+export function poseWith(m: Moves, era: PixelEra, role: Role, anim: Anim, f: number): Pose {
+  if (!m.anims[role].includes(anim)) anim = "idle";
   const n = FRAMES[era][anim];
   f = ((f % n) + n) % n;
   const loop = anim === "idle" || anim === "walk";
-  const t = loop ? (f / n) * (anim === "idle" ? 2.6 : 1 / CYCLE[role]) : 0;
+  const t = loop ? (f / n) * (anim === "idle" ? 2.6 : 1 / m.cycle[role]) : 0;
   const ap = loop ? 0 : anim === "die" || anim === "hit" || anim === "win" ? (n > 1 ? f / (n - 1) : 0.3) : (f + 0.5) / n;
-  return CLIPS[role][anim](ap, t);
+  return m.clips[role][anim](ap, t);
 }
+export const poseFor = (era: PixelEra, role: Role, anim: Anim, f: number): Pose => poseWith(STORM_MOVES, era, role, anim, f);
 
 /** Drawing helpers: shapes in the 32-space, placed on whichever sprite size. */
-class G {
+export class G {
   readonly k: number;
   readonly hi: boolean;
   constructor(
@@ -87,12 +96,12 @@ class G {
   };
 }
 // bone directions for a joint turned by th: a hanging bone, an upright bone, a forward bone
-const dd = (th: number): P => [-Math.sin(th), Math.cos(th)];
-const du = (th: number): P => [Math.sin(th), -Math.cos(th)];
-const fw = (th: number): P => [Math.cos(th), Math.sin(th)];
-const mv = (p: P, d: P, l: number): P => [p[0] + d[0] * l, p[1] + d[1] * l];
+export const dd = (th: number): P => [-Math.sin(th), Math.cos(th)];
+export const du = (th: number): P => [Math.sin(th), -Math.cos(th)];
+export const fw = (th: number): P => [Math.cos(th), Math.sin(th)];
+export const mv = (p: P, d: P, l: number): P => [p[0] + d[0] * l, p[1] + d[1] * l];
 /** A point in a bone's own frame: x forward, y up, for a bone turned th from upright. */
-const loc =
+export const loc =
   (c: P, th: number) =>
   (lx: number, ly: number): P => [c[0] + Math.cos(th) * lx + Math.sin(th) * ly, c[1] + Math.sin(th) * lx - Math.cos(th) * ly];
 
@@ -240,7 +249,7 @@ function knight(g: G) {
 }
 
 // --------------------------------------------------------------- robed
-interface Robed {
+export interface Robed {
   /** the skirt: the robe, its trim, its stripe, the hem width, the leg of cloth below the hip */
   robe: string;
   trim: string;
@@ -256,7 +265,7 @@ interface Robed {
   /** a held thing, drawn after the arms */
   held?: (g: G, side: "L" | "R", wrist: P, th: number) => void;
 }
-function robed(g: G, o: Robed) {
+export function robed(g: G, o: Robed) {
   const J = g.J;
   const root = g.pose.root ?? [0, 0, 0];
   const hip: P = [16 + root[2] * U, 20.4 - root[1] * U];
@@ -498,10 +507,10 @@ function rook(g: G) {
 
 const PIECES: Record<Role, (g: G) => void> = { k: king, q: queen, b: bishop, n: knight, r: rook, p: pawn };
 
-/** One frame of one piece, drawn onto a new sprite. */
-export function drawSprite(era: PixelEra, role: Role, pal: Pal, anim: Anim, f: number, s: Sprite) {
-  const pose = poseFor(era, role, anim, f);
-  PIECES[role](new G(s, pal, pose));
+/** One frame of one piece, drawn onto a new sprite (the pieces draw it, the moves pose it). */
+export function drawWith(pieces: Record<Role, (g: G) => void>, moves: Moves, era: PixelEra, role: Role, pal: Pal, anim: Anim, f: number, s: Sprite) {
+  const pose = poseWith(moves, era, role, anim, f);
+  pieces[role](new G(s, pal, pose));
   const k = s.w / 32;
   const body = pose.body;
   if (body) {
@@ -509,6 +518,8 @@ export function drawSprite(era: PixelEra, role: Role, pal: Pal, anim: Anim, f: n
       // a horse falling lies on its side: lower, longer
       const lie = Math.min(1, Math.abs(body[2]) / 1.45);
       if (lie > 0.05) s.squash(1 + 0.12 * lie, 1 - 0.5 * lie, 16 * k, 30 * k);
-    } else if (role !== "r" && Math.abs(body[0]) > 0.02) s.rotate(body[0], 16 * k, 30 * k);
+    } else if ((role !== "r" || pieces !== PIECES) && Math.abs(body[0]) > 0.02) s.rotate(body[0], 16 * k, 30 * k);
   }
 }
+
+export const drawSprite = (era: PixelEra, role: Role, pal: Pal, anim: Anim, f: number, s: Sprite) => drawWith(PIECES, STORM_MOVES, era, role, pal, anim, f, s);

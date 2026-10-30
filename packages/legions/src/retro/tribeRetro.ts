@@ -1,6 +1,6 @@
-// The Stormcourt in the console eras: Chess Legions' retro skins. The same court
-// (king, queen, bishop, knight, rook and pawn) drawn as an 8-bit, 16-bit, 32-bit,
-// 64-bit or 128-bit game would, each with its own animation, effects and look.
+// A tribe in the console eras: Chess Legions' retro skins. A court (king, queen, bishop,
+// knight, rook and pawn) drawn as an 8-bit, 16-bit, 32-bit, 64-bit or 128-bit game would,
+// each with its own animation, effects and look. Which tribe is the kit's (kits.ts).
 // 8 and 16-bit pieces are pixel sprites on upright cards that turn to the camera;
 // 32, 64 and 128-bit pieces are painted, rigged 3D figures. Every move and take is
 // the choreography in action.ts (a pure function of time), laid on the actual
@@ -30,15 +30,16 @@ import { lerpAngle } from "../actor";
 import { lean } from "../epoch";
 import { Fig, type Role, type Side } from "../figures";
 import { tween } from "../fx";
-import type { SoundName } from "../sound";
 import type { Stage, Tribe, TribeMove } from "../tribe";
-import { action, frame as actionFrame, type Actor, type Frame, type Fx, type Kind } from "./action";
+import type { Action, Actor, Frame, Fx, Kind } from "./action";
 import { cellOf, drawCell, frameOf, PIXEL } from "./cards";
 import { fxBack, fxFront, type Pane } from "./fx2d";
 import { FxLayer } from "./fx3d";
+import type { RetroKit } from "./kit";
+import { KITS } from "./kits";
 import { snapUniform, type Era3d } from "./kit3d";
 import { Puppet, type Space } from "./puppet";
-import { storm3d, type Figure3d } from "./storm3d";
+import type { Figure3d } from "./storm3d";
 import type { PixelEra } from "./sprites";
 
 /** The console eras, by the bits of the machine they recall. */
@@ -69,9 +70,9 @@ class Piece3d extends Fig {
   readonly model: Figure3d;
   acting = false;
   private tm = Math.random() * 5;
-  constructor(role: Role, side: Side, era: Era3d) {
+  constructor(role: Role, side: Side, era: Era3d, kit: RetroKit) {
     super(role, side, 1.4 * FIT);
-    this.model = storm3d(era, role, side);
+    this.model = kit.figure3d(era, role, side);
     this.body.add(this.model.root);
     this.root.scale.setScalar(FIT);
     const seen = new Set<Material>();
@@ -155,6 +156,7 @@ class PieceCard extends Fig {
     role: Role,
     side: Side,
     readonly era: PixelEra,
+    private kit: RetroKit,
   ) {
     super(role, side, CARD_HEIGHT[era]);
     this.face = side === "w" ? 1 : -1;
@@ -211,16 +213,16 @@ class PieceCard extends Fig {
   }
   /** Draws the cell for the actor at tm. */
   show(a: Actor, tm: number) {
-    drawCell(this.era, this.ctx, this.role, this.side, { ...a, face: this.face }, tm);
+    drawCell(this.kit, this.era, this.ctx, this.role, this.side, { ...a, face: this.face }, tm);
     this.tex.needsUpdate = true;
     this.shown = "";
   }
   private idle() {
     const a = { anim: "idle", ap: 0 } as const;
-    const key = `${frameOf(this.era, this.role, a, this.tm)}${this.face}`;
+    const key = `${frameOf(this.kit, this.era, this.role, a, this.tm)}${this.face}`;
     if (key === this.shown) return;
     this.shown = key;
-    drawCell(this.era, this.ctx, this.role, this.side, rest(0, 0, this.face), this.tm);
+    drawCell(this.kit, this.era, this.ctx, this.role, this.side, rest(0, 0, this.face), this.tm);
     this.tex.needsUpdate = true;
   }
   override update(ms: number) {
@@ -397,87 +399,10 @@ function handleCard(c: PieceCard, view: View, side: Side): Handle {
 
 // ---------------------------------------------------------------- the acting
 
-/** When each kind of action makes which sound, in seconds into it. */
-const CUES: Record<Role, Record<Kind, [number, SoundName, number?][]>> = {
-  k: {
-    move: [[0.25, "whoosh"]],
-    take: [
-      [0.85, "charge"],
-      [1.0, "hum"],
-      [2.0, "whoosh"],
-    ],
-  },
-  q: {
-    move: [[0.2, "whoosh"]],
-    take: [
-      [0.25, "fire"],
-      [0.9, "death1"],
-      [1.9, "whoosh"],
-    ],
-  },
-  b: {
-    move: [
-      [0.1, "charge"],
-      [0.34, "thunder"],
-      [0.5, "zap"],
-    ],
-    take: [
-      [0.0, "charge"],
-      [0.55, "thunder"],
-      [0.62, "death2"],
-      [1.25, "zap"],
-      [1.5, "zap"],
-    ],
-  },
-  n: {
-    move: [
-      [0.2, "gallop"],
-      [0.9, "land"],
-      [1.6, "land"],
-    ],
-    take: [
-      [0.2, "gallop"],
-      [0.9, "land"],
-      [1.55, "neigh"],
-      [1.95, "slash"],
-      [2.1, "death1"],
-    ],
-  },
-  r: {
-    move: [
-      [0.1, "grind"],
-      [0.5, "rubble"],
-      [1.1, "stone1"],
-      [1.7, "slam"],
-    ],
-    take: [
-      [0.15, "portal"],
-      [0.9, "portal"],
-      [1.95, "slam"],
-      [1.95, "death2"],
-    ],
-  },
-  p: {
-    move: [
-      [0.2, "step1"],
-      [0.5, "step2"],
-      [0.8, "step3"],
-    ],
-    take: [
-      [0.2, "step1"],
-      [0.9, "swing"],
-      [1.25, "slash"],
-      [1.3, "death1"],
-    ],
-  },
-};
-/** Where a camera shake lands on a take, in seconds. */
-const SHAKES: Partial<Record<Role, number>> = { r: 1.95, b: 0.6, n: 2.1 };
-
 const cx = (re: number, im: number) => ({ re, im });
 
 /** Lays the choreography (in its own squares) on the actual squares: the same shape, turned and scaled to run from `from` to `to`. */
-function onBoard(a: ReturnType<typeof action>, from: Vector2, to: Vector2) {
+function onBoard(a: Action, from: Vector2, to: Vector2) {
   const dl = cx(a.to[0] - a.from[0], a.to[1] - a.from[1]);
   const da = cx(to.x - from.x, to.y - from.y);
   const n = dl.re * dl.re + dl.im * dl.im;
@@ -490,8 +415,8 @@ function onBoard(a: ReturnType<typeof action>, from: Vector2, to: Vector2) {
   return map;
 }
 
-async function perform(stage: Stage, era: RetroEra, mover: Fig, to: string, victim: Fig | undefined, kind: Kind) {
-  const a = action(mover.role, kind);
+async function perform(stage: Stage, kit: RetroKit, era: RetroEra, mover: Fig, to: string, victim: Fig | undefined, kind: Kind) {
+  const a = kit.action(mover.role, kind);
   const from = boardOf(mover.root.position);
   const dest = boardOf(squareAt(to));
   const map = onBoard(a, from, dest);
@@ -518,8 +443,8 @@ async function perform(stage: Stage, era: RetroEra, mover: Fig, to: string, vict
     front.fit(view);
     stage.scene.add(front.mesh);
   }
-  const cues = [...CUES[mover.role][kind]];
-  const shakeAt = kind === "take" ? SHAKES[mover.role] : undefined;
+  const cues = [...kit.cues[mover.role][kind]];
+  const shakeAt = kind === "take" ? kit.shakes[mover.role] : undefined;
   let shook = false;
 
   const place = (fr: Actor): Actor => {
@@ -529,7 +454,7 @@ async function perform(stage: Stage, era: RetroEra, mover: Fig, to: string, vict
   const placeFx = (f: Fx): Fx => {
     const [x, y] = map(f.x, f.y);
     const [x2, y2] = f.x2 !== undefined && f.y2 !== undefined ? map(f.x2, f.y2) : [undefined, undefined];
-    return { ...f, x, y, x2, y2 };
+    return { ...f, x, y, x2, y2, pal: kit.pal[mover.side] };
   };
   const fadeIn = (tm: number) => ease(seg(tm, 0, 0.28));
   const fadeOut = (tm: number) => 1 - ease(seg(tm, a.dur - 0.35, a.dur));
@@ -539,7 +464,7 @@ async function perform(stage: Stage, era: RetroEra, mover: Fig, to: string, vict
     a.dur * 1000,
     (u) => {
       const tm = u * a.dur;
-      const fr: Frame = actionFrame(a, tm);
+      const fr: Frame = kit.frame(a, tm);
       const turn = Math.min(fadeIn(tm), fadeOut(tm));
       hm.show(place(fr.mover), tm, heading, turn);
       if (fr.victim && hv) hv.show(place(fr.victim), tm, heading.clone().negate(), ease(seg(tm, 0, 0.4)));
@@ -592,31 +517,34 @@ function drawFx2d(front: FxScreen, backs: FxScreen[], stage: Stage, view: View, 
 
 // ---------------------------------------------------------------- the tribe
 
-const tribes = new Map<RetroEra, Tribe>();
+const tribes = new Map<string, Tribe>();
 
-/** The Stormcourt in one console era (one tribe for each, so a scene can tell it has changed). */
-export function stormRetro(era: RetroEra): Tribe {
-  let t = tribes.get(era);
-  if (!t) tribes.set(era, (t = make(era)));
+/** A tribe in one console era, if it has them (one object for each, so a scene can tell it has changed). */
+export function retroFor(tribeId: string, era: RetroEra): Tribe | undefined {
+  const kit = KITS[tribeId];
+  if (!kit) return undefined;
+  const key = `${tribeId}${era}`;
+  let t = tribes.get(key);
+  if (!t) tribes.set(key, (t = make(kit, era)));
   return t;
 }
 
-function make(era: RetroEra): Tribe {
+function make(kit: RetroKit, era: RetroEra): Tribe {
   const flat = era >= 32;
   return {
-    id: "stormcourt",
-    name: "The Stormcourt",
+    id: kit.tribeId,
+    name: kit.name,
     figure: (role, side) => {
       if (flat) {
         // The PlayStation's wobble: vertices snap to a coarse grid.
         snapUniform.value.set(220, 130);
-        return new Piece3d(role, side, ERA3D[era as 32 | 64 | 128]);
+        return new Piece3d(role, side, ERA3D[era as 32 | 64 | 128], kit);
       }
-      return new PieceCard(role, side, era as PixelEra);
+      return new PieceCard(role, side, era as PixelEra, kit);
     },
     play: async (stage, { mover, to, victim, castle, promotion }: TribeMove) => {
-      if (castle) await perform(stage, era, castle.rook, castle.to, undefined, "move");
-      await perform(stage, era, mover, to, victim, victim ? "take" : "move");
+      if (castle) await perform(stage, kit, era, castle.rook, castle.to, undefined, "move");
+      await perform(stage, kit, era, mover, to, victim, victim ? "take" : "move");
       if (promotion) {
         stage.sound.play("order", { rate: 1.5 });
         stage.fx.burst(squareAt(to).setY(0.6), mover.side === "w" ? 0x7fe3ff : 0xc07bff, 30, { glow: true, speed: 1.5, up: 2.5, gravity: 1 });

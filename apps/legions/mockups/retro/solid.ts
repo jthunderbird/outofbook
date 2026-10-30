@@ -75,6 +75,9 @@ const moteTexture = () => {
   return new CanvasTexture(c);
 };
 
+/** The colors of the board the figures stand on (the tribe being shown). */
+export const board: { pal: Record<string, string> } = { pal: PAL.storm.w };
+
 export function mount3d(mode: Mode, host: HTMLElement, source: Source, ready?: Promise<void>) {
   const era: Era3d = mode === "orig" ? "ps2" : mode;
   const hi = era === "ps2";
@@ -150,9 +153,9 @@ export function mount3d(mode: Mode, host: HTMLElement, source: Source, ready?: P
   // the armies in file: the light side on the left facing right, the dark side on the right facing left
   const COLS = 12;
   const bx = (i: number) => (i - (COLS - 1) / 2) * DX;
-  const BK = new Kit(era, PAL.storm.w, "w");
+  const BK = new Kit(era, board.pal, "w");
   scene.add(BK.g);
-  for (let i = 0; i < COLS; i++) BK.box(DX, 0.12, DZ, BK.m(PAL.storm.w[i % 2 ? "floor" : "floor2"], { tex: "granite", rough: 0.22 }), bx(i), -0.06, 0).castShadow = false;
+  for (let i = 0; i < COLS; i++) BK.box(DX, 0.12, DZ, BK.m(board.pal[i % 2 ? "floor" : "floor2"], { tex: "granite", rough: 0.22 }), bx(i), -0.06, 0).castShadow = false;
   const frame = BK.m("#5a4a3a", { tex: "bark", metal: hi, rough: 0.4, rep: [4, 1] });
   for (const [x, z, sx, sz] of [
     [0, -(DZ / 2 + 0.2), DX * COLS + 0.8, 0.4],

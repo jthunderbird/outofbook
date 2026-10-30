@@ -6,8 +6,9 @@
 // stage draws the same way onto its tile board.
 import { PORTAL, type Actor, type Anim } from "./action";
 import { Sprite } from "./kit2d";
-import { PAL, type Pal, type Role, type Side } from "./palettes";
-import { CYCLE, FRAMES, drawSprite, type PixelEra } from "./sprites";
+import type { Role, Side } from "./palettes";
+import type { RetroKit } from "./kit";
+import { FRAMES, type PixelEra } from "./sprites";
 
 const hash = (x: number, y = 0, k = 0) => {
   let h = (x * 374761393 + y * 668265263 + k * 2147483647) | 0;
@@ -35,13 +36,13 @@ const sprites = new Map<string, HTMLCanvasElement>();
 const pixels = new Map<string, Px[]>();
 
 /** One frame of a piece's animation as a sprite-sized canvas. */
-export function spriteFrame(era: PixelEra, role: Role, side: Side, anim: Anim, f: number) {
-  const key = `${era}${role}${side}${anim}${f}`;
+export function spriteFrame(kit: RetroKit, era: PixelEra, role: Role, side: Side, anim: Anim, f: number) {
+  const key = `${kit.id}${era}${role}${side}${anim}${f}`;
   let c = sprites.get(key);
   if (!c) {
     const { size, outline } = PIXEL[era];
     const s = new Sprite(size);
-    drawSprite(era, role, PAL.storm[side] as Pal, anim, f, s);
+    kit.sprite(era, role, kit.pal[side], anim, f, s);
     c = document.createElement("canvas");
     c.width = c.height = size;
     s.render(outline, c.getContext("2d")!, 0, 0);
@@ -50,11 +51,11 @@ export function spriteFrame(era: PixelEra, role: Role, side: Side, anim: Anim, f
   return c;
 }
 
-function pixelsOf(era: PixelEra, role: Role, side: Side, anim: Anim, f: number) {
-  const key = `${era}${role}${side}${anim}${f}`;
+function pixelsOf(kit: RetroKit, era: PixelEra, role: Role, side: Side, anim: Anim, f: number) {
+  const key = `${kit.id}${era}${role}${side}${anim}${f}`;
   let list = pixels.get(key);
   if (!list) {
-    const c = spriteFrame(era, role, side, anim, f);
+    const c = spriteFrame(kit, era, role, side, anim, f);
     const d = c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data;
     list = [];
     for (let y = 0; y < c.height; y++)
@@ -68,10 +69,10 @@ function pixelsOf(era: PixelEra, role: Role, side: Side, anim: Anim, f: number) 
 }
 
 /** Which frame of an animation an actor shows at time tm (seconds). */
-export function frameOf(era: PixelEra, role: Role, a: Pick<Actor, "anim" | "ap">, tm: number) {
+export function frameOf(kit: RetroKit, era: PixelEra, role: Role, a: Pick<Actor, "anim" | "ap">, tm: number) {
   const n = FRAMES[era][a.anim];
   return a.anim === "walk"
-    ? Math.floor(tm * n * CYCLE[role]) % n
+    ? Math.floor(tm * n * kit.moves.cycle[role]) % n
     : a.anim === "idle"
       ? Math.floor((tm * n) / 2.6) % n
       : a.anim === "attack" || a.anim === "cast"
@@ -88,13 +89,13 @@ export function cellOf(era: PixelEra) {
 }
 
 /** Draws a piece as the actor is (its mode and animation) into a cell of cellOf(era)'s size, cleared first. */
-export function drawCell(era: PixelEra, ctx: CanvasRenderingContext2D, role: Role, side: Side, a: Actor, tm: number) {
+export function drawCell(kit: RetroKit, era: PixelEra, ctx: CanvasRenderingContext2D, role: Role, side: Side, a: Actor, tm: number) {
   const cell = cellOf(era);
   ctx.clearRect(0, 0, cell.w, cell.h);
   if (a.mode === "hidden") return;
   const { size, tile: T, feet } = cell;
-  const fi = frameOf(era, role, a, tm);
-  const spr = spriteFrame(era, role, side, a.anim, fi);
+  const fi = frameOf(kit, era, role, a, tm);
+  const spr = spriteFrame(kit, era, role, side, a.anim, fi);
   const px = Math.round(cell.left + a.shake * T);
   const py0 = cell.floor - feet - Math.round(a.lift * T);
   const py = a.mode === "sink" ? py0 + Math.round(a.p * size * 0.95) : py0;
@@ -114,7 +115,7 @@ export function drawCell(era: PixelEra, ctx: CanvasRenderingContext2D, role: Rol
     ctx.fillStyle = `rgba(${r | 0},${g | 0},${b | 0},${alpha})`;
     ctx.fillRect(Math.round(x), Math.round(y), s, s);
   };
-  const list = pixelsOf(era, role, side, a.anim, fi);
+  const list = pixelsOf(kit, era, role, side, a.anim, fi);
   const p = a.p;
   const footX = px + size / 2;
   const bobTilt = Math.round(a.tilt * 4); // a lean is a one or two pixel shear
@@ -196,6 +197,45 @@ export function drawCell(era: PixelEra, ctx: CanvasRenderingContext2D, role: Rol
         const fy = -(h2 * 0.9) * q * T * 0.8 + q * q * T * 1.1;
         px1(mirror(px + v.x) + fx, py + v.y + fy, v.r, v.g, v.b, 1 - ease(clamp((q - 0.7) / 0.3)));
       });
+      break;
+    }
+    case "wood": {
+      // turns to wood, then crumbles to leaf-colored grains
+      const q = clamp((p - 0.62) / 0.38);
+      const k = Math.min(1, p * 2.2);
+      const leaf = ["#4a8a4a", "#6aa04a", "#8a6a3a", "#5a3e2c"];
+      list.forEach((v, i) => {
+        const g = 0.3 * v.r + 0.59 * v.g + 0.11 * v.b;
+        const wr = g * 0.62 + 20;
+        const wg = g * 0.42 + 14;
+        const wb = g * 0.26 + 8;
+        const r = v.r + (wr - v.r) * k;
+        const gg = v.g + (wg - v.g) * k;
+        const b = v.b + (wb - v.b) * k;
+        if (q <= 0.001) return px1(mirror(px + v.x), py + v.y, r, gg, b);
+        const h1 = hash(i, 1, 9);
+        const h2 = hash(i, 2, 9);
+        if (h1 > 1 - q * 1.15) return;
+        const col = leaf[i % leaf.length];
+        const n = parseInt(col.slice(1), 16);
+        const mix = hash(i, 3, 9) > 0.5 ? 1 : 0;
+        px1(
+          mirror(px + v.x) + (h1 - 0.5) * q * T * 1.4,
+          py + v.y - h2 * q * T * 0.5 + q * q * T * 0.9,
+          mix ? (n >> 16) & 255 : r,
+          mix ? (n >> 8) & 255 : gg,
+          mix ? n & 255 : b,
+          1 - ease(clamp((q - 0.7) / 0.3)),
+        );
+      });
+      break;
+    }
+    case "swallow": {
+      // shrinks into the flower
+      const q = ease(p);
+      const sw = Math.max(2, Math.round(size * (1 - 0.6 * q)));
+      const sh = Math.max(1, Math.round(size * (1 - 0.97 * q)));
+      draw(footX - sw / 2, py + (size - 3) - sh + 3, sw, sh, 1 - 0.2 * q);
       break;
     }
     case "burn": {

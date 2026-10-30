@@ -5,6 +5,7 @@
 // trek, whose prize waits at the end of the track.
 import { CanvasTexture, NearestFilter, SRGBColorSpace } from "three";
 import { spriteFrame } from "./retro/cards";
+import { STORM_KIT } from "./retro/kits";
 
 /** Retro mode's token: a pixel gamepad, 26 by 16. */
 export function gamepadCanvas() {
@@ -64,7 +65,7 @@ function eraCanvas(era: number) {
   g.fillRect(0, 0, c.width, c.height);
   if (pixel) {
     // The king's sprite on a 52 by 32 card, a pixel to each of its own.
-    const spr = spriteFrame(era as 8 | 16, "k", "w", "idle", 0);
+    const spr = spriteFrame(STORM_KIT, era as 8 | 16, "k", "w", "idle", 0);
     g.imageSmoothingEnabled = false;
     const sz = spr.width;
     g.drawImage(spr, 6, 32 - sz - (era === 8 ? 4 : 0));

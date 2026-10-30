@@ -3,7 +3,7 @@
 // whatever unlocked them (a level, a campaign win, later a purchase).
 import { useSyncExternalStore } from "react";
 import { COURTS } from "@outofbook/legions/courts";
-import type { RetroEra } from "@outofbook/legions/retro/stormRetro";
+import type { RetroEra } from "@outofbook/legions/retro/tribeRetro";
 import { eraOf } from "./eras";
 import { NEW_TREK, type Trek } from "./puzzles";
 import { price, type Product } from "./economy";

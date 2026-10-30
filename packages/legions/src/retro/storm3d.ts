@@ -9,10 +9,10 @@ import { Kit, V, type Era3d } from "./kit3d";
 import { design, poly, shade } from "./paint";
 import { PAL, type Role, type Side } from "./palettes";
 import type { Anim } from "./action";
-import { CLIPS } from "./clips";
+import { CLIPS, type Clip } from "./clips";
 import type { Pal } from "./palettes";
 
-type Build = (K: Kit) => void;
+export type Build = (K: Kit) => void;
 const TAU = Math.PI * 2;
 const around = (n: number, r: number, f: (x: number, z: number, a: number, i: number) => void, off = 0) => {
   for (let i = 0; i < n; i++) {
@@ -341,17 +341,17 @@ function towerWall(p: Pal, era: Era3d) {
 // jointed legs), each a group that pivots at the joint; the animations below
 // pose them as keyed clips, the way a production game's characters are.
 // =========================================================================
-const hand = (K: Kit, at: ReturnType<typeof V>, size = 1) => {
+export const hand = (K: Kit, at: ReturnType<typeof V>, size = 1) => {
   const e = K.era;
   if (e === "ps1") K.box(0.07 * size, 0.08 * size, 0.07 * size, K.m(K.pal.skin), at.x, at.y, at.z);
   else K.sph((e === "n64" ? 0.07 : 0.042) * size, e === "n64" ? K.m("#ffffff") : K.m(K.pal.skin), at.x, at.y, at.z);
 };
-const glove = (K: Kit, at: ReturnType<typeof V>, size = 1) => {
+export const glove = (K: Kit, at: ReturnType<typeof V>, size = 1) => {
   if (K.era === "ps1") K.box(0.07 * size, 0.08 * size, 0.07 * size, K.m(K.pal.armor2), at.x, at.y, at.z);
   else K.sph((K.era === "n64" ? 0.07 : 0.045) * size, K.m(K.pal.armor2, { metal: true }), at.x, at.y, at.z);
 };
 /** An arm with an elbow: upper arm and forearm joints, the hand at the end; `holds` adds what the hand carries. */
-const arm = (
+export const arm = (
   K: Kit,
   s: number,
   shoulder: ReturnType<typeof V>,
@@ -917,13 +917,14 @@ export interface Figure3d {
   pose: (anim: FigAnim, tm: number, ap: number) => void;
 }
 
-export function storm3d(era: Era3d, role: Role, side: Side): Figure3d {
-  const K = new Kit(era, PAL.storm[side], side, era !== "ps2");
-  BUILD[role](K);
+/** A rigged figure from a builder, its palette and its clips: the same for every tribe. */
+export function rigFigure(era: Era3d, side: Side, pal: Pal, build: Build, clips: Record<Anim, Clip>, scale: number): Figure3d {
+  const K = new Kit(era, pal, side, era !== "ps2");
+  build(K);
   for (const g of Object.values(K.parts)) g.userData.rest = g.position.toArray();
   const wrap = new Group();
   wrap.add(K.g);
-  wrap.scale.setScalar(SCALE[role]);
+  wrap.scale.setScalar(scale);
   const rate = era === "ps1" ? 10 : era === "n64" ? 20 : 0;
   const parts = K.parts;
   return {
@@ -938,7 +939,7 @@ export function storm3d(era: Era3d, role: Role, side: Side): Figure3d {
       const q = rate ? 1 / rate : 0;
       const t = q ? Math.floor(tm / q) * q : tm;
       const a = q && anim !== "idle" && anim !== "walk" ? Math.floor(ap / (q * 2.2)) * q * 2.2 : ap;
-      const pose = CLIPS[role][anim](a, t);
+      const pose = clips[anim](a, t);
       for (const [name, v] of Object.entries(pose)) {
         if (name === "root") {
           const g = parts.pelvis;
@@ -950,4 +951,8 @@ export function storm3d(era: Era3d, role: Role, side: Side): Figure3d {
       }
     },
   };
+}
+
+export function storm3d(era: Era3d, role: Role, side: Side): Figure3d {
+  return rigFigure(era, side, PAL.storm[side], BUILD[role], CLIPS[role], SCALE[role]);
 }

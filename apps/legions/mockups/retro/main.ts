@@ -5,12 +5,17 @@
 import { LegionsScene } from "@outofbook/legions/scene";
 import { tribe } from "@outofbook/legions/tribes";
 import { ROLES, type Role } from "@outofbook/legions/retro/palettes";
-import { mount3d, type Source } from "./solid";
-import { storm3d } from "@outofbook/legions/retro/storm3d";
+import { board, mount3d, type Source } from "./solid";
 import type { Era3d } from "@outofbook/legions/retro/kit3d";
-import { action, frame, solo, type Anim, type Kind } from "@outofbook/legions/retro/action";
+import type { Anim, Kind } from "@outofbook/legions/retro/action";
+import { KITS, STORM_KIT } from "@outofbook/legions/retro/kits";
 import { PixelStage } from "./pixel";
 import { Stage3d } from "./stage3d";
+
+/** The tribe being shown: ?tribe=stormcourt (the default) or ?tribe=thornwood. */
+const KIT = KITS[new URLSearchParams(location.search).get("tribe") ?? ""] ?? STORM_KIT;
+board.pal = KIT.pal.w;
+const { action, frame, solo } = { action: KIT.action, frame: KIT.frame, solo: KIT.solo };
 
 interface Section {
   title: string;
@@ -34,7 +39,7 @@ const FENS: Record<string, [string, string, string]> = {
   "p-take": ["4k3/8/8/8/8/3p4/4P3/4K3 w - - 0 1", "e2d3", "4k3/8/8/8/8/3P4/8/4K3 b - - 0 1"],
 };
 async function realStage(el: HTMLElement) {
-  const t = tribe("stormcourt");
+  const t = tribe(KIT.tribeId);
   const scene = new LegionsScene(el);
   scene.setTribes({ w: t, b: t });
   await t.ready?.();
@@ -48,7 +53,7 @@ async function realStage(el: HTMLElement) {
 }
 
 const stripMount = (wrap: HTMLElement, era: 8 | 16) => {
-  const st = new PixelStage(era, "strip");
+  const st = new PixelStage(era, KIT, "strip");
   wrap.appendChild(st.canvas);
   const draw = (ms: number) => {
     requestAnimationFrame(draw);
@@ -65,7 +70,7 @@ const stripMount = (wrap: HTMLElement, era: 8 | 16) => {
 };
 const stormMount = (era: Era3d) => (wrap: HTMLElement) =>
   mount3d(era, wrap, (role, side) => {
-    const f = storm3d(era, role, side);
+    const f = KIT.figure3d(era, role, side);
     let clock = Math.random() * 5;
     f.pose("idle", clock, 0);
     return {
@@ -79,10 +84,10 @@ const stormMount = (era: Era3d) => (wrap: HTMLElement) =>
 
 const SECTIONS: Section[] = [
   {
-    title: "The Stormcourt today",
+    title: `${KIT.name} today`,
     blurb: "The game's own figures, for reference. Dark side behind, light side in front: king, queen, bishop, knight, rook, pawn.",
     mount: (wrap) => {
-      const t = tribe("stormcourt");
+      const t = tribe(KIT.tribeId);
       const source: Source = (role, side) => {
         const f = t.figure(role, side);
         f.root.rotation.y = 0;
@@ -207,7 +212,7 @@ function actionsSection(root: HTMLElement) {
     play(role, kind);
   });
   for (const era of [8, 16] as const) {
-    const st = new PixelStage(era);
+    const st = new PixelStage(era, KIT);
     stages.push({ title: `Retro-${era}`, el: st.canvas, native: st.canvas.width, draw: (fr, tm) => st.render(fr, role, tm) });
   }
   for (const [era, title] of [
@@ -215,7 +220,7 @@ function actionsSection(root: HTMLElement) {
     ["n64", "Retro-64"],
     ["ps2", "Retro-128"],
   ] as const) {
-    const st = new Stage3d(era);
+    const st = new Stage3d(era, KIT);
     stages.push({ title, el: st.canvas, draw: (fr, tm) => st.render(fr, role, tm) });
   }
   for (const s of stages) {
@@ -271,7 +276,7 @@ function actionsSection(root: HTMLElement) {
   sync();
   requestAnimationFrame(tick);
   (window as unknown as { retro: unknown }).retro = {
-    sheet: (era: 8 | 16, r: Role, side: "w" | "b") => new PixelStage(era).sheet(r, side).toDataURL(),
+    sheet: (era: 8 | 16, r: Role, side: "w" | "b") => new PixelStage(era, KIT).sheet(r, side).toDataURL(),
     solo: (r: Role, an: Anim, tm: number) => {
       paused = true;
       role = r;
@@ -292,6 +297,12 @@ function actionsSection(root: HTMLElement) {
 }
 
 const root = document.getElementById("eras")!;
+const nav = document.createElement("nav");
+nav.innerHTML =
+  Object.values(KITS)
+    .map((k) => `<a href="?tribe=${k.tribeId}" style="color:#9ec1ff;margin-right:14px">${k.name}</a>`)
+    .join("") + `<a href="sheets.html?tribe=${KIT.tribeId}" style="color:#9ec1ff">Sprite sheets</a>`;
+root.appendChild(nav);
 for (const s of SECTIONS) {
   const sec = document.createElement("section");
   const h = document.createElement("h2");

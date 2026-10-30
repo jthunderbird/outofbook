@@ -30,7 +30,7 @@ export const key = (u: number, pts: [number, number][]) => {
 export type Clip = (ap: number, t: number) => Pose;
 
 /** The shared humanoid rest: breathing, a looking head, the cloth settling. */
-const idleH = (t: number): Pose => ({
+export const idleH = (t: number): Pose => ({
   root: [0, sin(t * 1.6) * 0.006, 0],
   spine: [sin(t * 1.6) * 0.015, 0, 0],
   chest: [sin(t * 1.6 + 0.4) * 0.02, 0, 0],
@@ -42,7 +42,7 @@ const idleH = (t: number): Pose => ({
   skirt: [0, 0, sin(t * 1.3) * 0.015],
 });
 /** A walk or a glide: legs, knees, opposed arms, a hip roll, the head steady. `amp` shrinks it for the robed pieces who float. */
-const walkH = (t: number, amp: number): Pose => {
+export const walkH = (t: number, amp: number): Pose => {
   const f = t * 2 * PI * 1.35;
   const s = sin(f);
   const c = cos(f);
@@ -63,7 +63,7 @@ const walkH = (t: number, amp: number): Pose => {
     skirt: [0.1 * amp, 0, s * 0.06 * amp],
   };
 };
-const hitH = (ap: number, t: number): Pose => {
+export const hitH = (ap: number, t: number): Pose => {
   const k = 1 - ap;
   return {
     ...idleH(t),
@@ -79,7 +79,7 @@ const hitH = (ap: number, t: number): Pose => {
   };
 };
 /** Knees buckle, the body folds, then falls back and lies still (the `body` joint tips over). */
-const dieH = (ap: number): Pose => ({
+export const dieH = (ap: number): Pose => ({
   body: [
     -key(ap, [
       [0, 0],
@@ -174,7 +174,7 @@ const dieH = (ap: number): Pose => ({
   faR: [-0.3, 0, 0],
   skirt: [-0.2 * ap, 0, 0],
 });
-const winH = (ap: number, t: number): Pose => ({
+export const winH = (ap: number, t: number): Pose => ({
   ...idleH(t),
   root: [0, 0.03 * sin(ap * PI * 2) ** 2, 0],
   head: [-0.2, 0, 0],

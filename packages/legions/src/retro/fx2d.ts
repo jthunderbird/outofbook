@@ -7,6 +7,7 @@
 import { PORTAL, type Fx } from "./action";
 import { PAL } from "./palettes";
 import type { PixelEra } from "./sprites";
+import { thornFx2d } from "./thorn/fx2d";
 
 /** Where effects are drawn. */
 export interface Pane {
@@ -54,6 +55,8 @@ export function fxFront(p: Pane, f: Fx, tm: number) {
       return wither(p, f, tm);
     case "charge":
       return charge(p, f, tm);
+    default:
+      thornFx2d(p, f, tm);
   }
 }
 function pixelEllipse(p: Pane, cx: number, cy: number, rx: number, ry: number, thick: number, color: string, part: "back" | "front" = "back") {

@@ -8,7 +8,7 @@
 import type { Role } from "./palettes";
 
 export type Kind = "move" | "take";
-export type Mode = "normal" | "shatter" | "rebuild" | "cut" | "burn" | "wither" | "squash" | "sink" | "emerge" | "hidden";
+export type Mode = "normal" | "shatter" | "rebuild" | "cut" | "burn" | "wither" | "squash" | "sink" | "emerge" | "hidden" | "wood" | "swallow";
 export type Anim = "idle" | "walk" | "attack" | "cast" | "hit" | "die" | "win";
 
 export interface Actor {
@@ -33,7 +33,7 @@ export interface Actor {
   sc: number;
 }
 export interface Fx {
-  kind: "portal" | "pit" | "bolt" | "slash" | "dust" | "flash" | "debris" | "wither" | "charge";
+  kind: "portal" | "pit" | "bolt" | "slash" | "dust" | "flash" | "debris" | "wither" | "charge" | "thorns" | "vines" | "trap" | "tree" | "mound" | "leaves" | "flowers" | "shock";
   x: number;
   y: number;
   /** second point (a bolt's start, debris' destination) */
@@ -43,6 +43,8 @@ export interface Fx {
   lift?: number;
   /** progress 0..1 across its life */
   p: number;
+  /** the colors of the side that made it (a tribe's palette), where an effect takes them */
+  pal?: Record<string, string>;
 }
 export interface Frame {
   mover: Actor;
@@ -60,12 +62,14 @@ export interface Action {
 
 /** How high above the victim the second portal hangs, in squares. */
 export const PORTAL = 1.3;
-const clamp = (v: number) => Math.max(0, Math.min(1, v));
+export const clamp = (v: number) => Math.max(0, Math.min(1, v));
 /** progress of t between a and b, 0..1 */
-const seg = (t: number, a: number, b: number) => clamp((t - a) / (b - a));
-const ease = (v: number) => v * v * (3 - 2 * v);
-const lerp = (a: number, b: number, v: number) => a + (b - a) * v;
-const actor = (x: number, y: number, o: Partial<Actor> = {}): Actor => ({ x, y, lift: 0, tilt: 0, face: 1, shake: 0, mode: "normal", p: 0, anim: "idle", ap: 0, sc: 1, ...o });
+export const seg = (t: number, a: number, b: number) => clamp((t - a) / (b - a));
+export const smooth = (v: number) => v * v * (3 - 2 * v);
+export const mix = (a: number, b: number, v: number) => a + (b - a) * v;
+export const actor = (x: number, y: number, o: Partial<Actor> = {}): Actor => ({ x, y, lift: 0, tilt: 0, face: 1, shake: 0, mode: "normal", p: 0, anim: "idle", ap: 0, sc: 1, ...o });
+const ease = smooth;
+const lerp = mix;
 
 const NAMES: Record<Role, string> = { k: "King", q: "Queen", b: "Bishop", n: "Knight", r: "Rook", p: "Pawn" };
 

@@ -1,12 +1,12 @@
 // Test page: the real game scene with a console era on the Stormcourt. ?era=8|16|32|64|128 (none: the game's own).
 import { LegionsScene } from "@outofbook/legions/scene";
 import { tribe } from "@outofbook/legions/tribes";
-import type { RetroEra } from "@outofbook/legions/retro/stormRetro";
+import type { RetroEra } from "@outofbook/legions/retro/tribeRetro";
 
 const q = new URLSearchParams(location.search);
 const era = q.get("era");
 const scene = new LegionsScene(document.getElementById("host")!);
-const t = tribe("stormcourt");
+const t = tribe(q.get("tribe") ?? "stormcourt");
 scene.setTribes({ w: t, b: t });
 scene.setEra(era ? (+era as RetroEra) : null);
 scene.setGlow(q.get("glow") !== "0");

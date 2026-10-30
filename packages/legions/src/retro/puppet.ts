@@ -116,6 +116,24 @@ export class Puppet {
         this.tint(new Color(0x6a6478), Math.min(1, p * 1.3), 1 - ease(clamp((p - 0.7) / 0.3)));
         break;
       }
+      case "wood": {
+        // turns to wood, then cracks and crumbles away
+        const q = clamp((p - 0.62) / 0.38);
+        this.tint(new Color(0x6a4a2a), Math.min(1, p * 2.2));
+        r.scale.setScalar(Math.max(0.001, 1 - ease(q)) * this.fit);
+        r.rotation.y += q * 2;
+        r.position.y -= 0.1 * q;
+        if (q > 0.98) r.visible = false;
+        break;
+      }
+      case "swallow": {
+        // shrinks into the flower
+        const q = ease(p);
+        r.scale.set(1 - 0.6 * q, 1 - 0.97 * q, 1 - 0.6 * q).multiplyScalar(this.fit);
+        this.tint(new Color(0x4a9a3a), q * 0.7);
+        if (p > 0.98) r.visible = false;
+        break;
+      }
       default:
         break;
     }

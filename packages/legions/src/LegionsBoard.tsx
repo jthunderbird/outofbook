@@ -5,7 +5,7 @@ import type { Side } from "@outofbook/core/types";
 import { LegionsScene } from "./scene";
 import { tribe } from "./tribes";
 import type { Look } from "./looks";
-import type { RetroEra } from "./retro/stormRetro";
+import type { RetroEra } from "./retro/tribeRetro";
 
 export interface LegionsBoardProps {
   fen: string;

@@ -28,6 +28,7 @@ import type { Fx } from "./action";
 import type { Era3d } from "./kit3d";
 import { PAL } from "./palettes";
 import type { Space } from "./puppet";
+import { ThornFx3d } from "./thorn/fx3d";
 
 const hash = (x: number, y = 0, k = 0) => {
   let h = (x * 374761393 + y * 668265263 + k * 2147483647) | 0;
@@ -76,6 +77,7 @@ export class FxLayer {
   private flame = flameTex();
   private pool = new Map<string, Object3D[]>();
   private lights: PointLight[] = [];
+  private thornKit: ThornFx3d | null = null;
   constructor(
     private era: Era3d,
     scene: Object3D,
@@ -150,6 +152,16 @@ export class FxLayer {
           break;
         case "charge":
           this.charge(f, tm);
+          break;
+        case "thorns":
+        case "vines":
+        case "trap":
+        case "tree":
+        case "mound":
+        case "leaves":
+        case "flowers":
+        case "shock":
+          this.thornFx(f, tm, step, idx);
           break;
       }
     }
@@ -422,5 +434,16 @@ export class FxLayer {
       o.position.set(c.x + Math.cos(a) * 0.45, 0.3 + Math.sin(tm * 6 + i) * 0.2 + f.p * 0.4, c.z + Math.sin(a) * 0.4);
       (o as Sprite).scale.setScalar(0.1);
     });
+  }
+  /** The Thornwood's effects (thorn/fx3d.ts), on the same pool. */
+  private thornFx(f: Fx, tm: number, step: number, idx: number) {
+    this.thornKit ??= new ThornFx3d(
+      this.era,
+      this.space,
+      (kind, n, make) => this.get(kind, n, make),
+      (c, additive) => this.spriteMat(c, additive),
+      () => this.root,
+    );
+    this.thornKit.draw(f, tm, step, idx);
   }
 }

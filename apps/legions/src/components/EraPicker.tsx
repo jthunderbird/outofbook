@@ -8,9 +8,9 @@ export function EraPicker() {
   const p = useProfile();
   return (
     <div>
-      <div style={{ marginBottom: 4 }}>Stormcourt era</div>
+      <div style={{ marginBottom: 4 }}>Console era</div>
       <div className="muted" style={{ fontSize: 13, maxWidth: 360, marginBottom: 8 }}>
-        The Stormcourt drawn as a game of another age would, with moves and kills to match. Other tribes keep their own look until they have eras too.
+        Your tribes drawn as a game of another age would, with moves and kills to match. The Stormcourt and the Thornwood have eras so far; other tribes keep their own look until theirs are made.
       </div>
       <div className="choices">
         <button className={p.era === "" ? "on" : ""} onClick={() => update((q) => ({ ...q, era: "" }))}>
