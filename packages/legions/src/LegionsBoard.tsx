@@ -6,6 +6,7 @@ import { LegionsScene } from "./scene";
 import { tribe } from "./tribes";
 import type { Look } from "./looks";
 import type { Mode } from "./modes";
+import type { RetroEra } from "./retro/stormRetro";
 
 export interface LegionsBoardProps {
   fen: string;
@@ -29,6 +30,8 @@ export interface LegionsBoardProps {
   looks?: Partial<Record<Side, Look>>;
   /** A way of drawing the whole picture: Noir, Sketch. */
   mode?: Mode | null;
+  /** A console era (8, 16, 32, 64 or 128 bits) for the tribes that have one: the Stormcourt so far. */
+  era?: RetroEra | null;
   /** Where to frame the board when the scene is larger than it (fills the screen); the whole scene when not given. */
   frame?: RefObject<HTMLElement | null>;
   /** A suggested move to show, as uci. */
@@ -49,6 +52,7 @@ export default function LegionsBoard({
   pixel = false,
   looks,
   mode = null,
+  era = null,
   hint = null,
   frame,
 }: LegionsBoardProps) {
@@ -81,6 +85,7 @@ export default function LegionsBoard({
   // Before the position, like the tribes, so the first figures already wear it.
   useLayoutEffect(() => scene.current?.setLooks(JSON.parse(lookKey)), [lookKey]);
   useEffect(() => scene.current?.setMode(mode), [mode]);
+  useLayoutEffect(() => scene.current?.setEra(era), [era]);
   useEffect(() => {
     const a = scene.current;
     if (!a) return;

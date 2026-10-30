@@ -4,6 +4,7 @@
 // price. Credits come slowly on purpose (hours of play and the campaign and puzzle
 // trek to afford the big things). The store is credits only for now; a Product
 // may carry a cash price (cents) for when real-money purchases are added.
+import { ERAS } from "./eras";
 import type { ItemId } from "./profile";
 import { COLORS, FINISHES } from "@outofbook/legions/looks";
 
@@ -57,7 +58,10 @@ export interface Product {
 const FINISH_BASE: Record<string, number> = { gold: 3000, crystal: 2400, stone: 1800, neon: 2400, chocolate: 1500 };
 const COLOR_BASE = 600;
 
+const ERA_BASE: Record<string, number> = { "mode:32bit": 2500, "mode:64bit": 3000, "mode:128bit": 3500 };
+
 export const PRODUCTS: Product[] = [
+  ...ERAS.filter((e) => e.item in ERA_BASE).map<Product>((e) => ({ id: e.item, name: e.name, blurb: e.about, section: "Skins", item: e.item, base: ERA_BASE[e.item] })),
   { id: "mode:noir", name: "Noir", blurb: "Your tribes as a black-and-white film. Comes with the Back Alley court.", section: "Skins", item: "mode:noir", base: 2500 },
   { id: "mode:sketch", name: "Sketch", blurb: "Your tribes in pencil on paper. Comes with the Sketchbook Desk court.", section: "Skins", item: "mode:sketch", base: 2500 },
   ...FINISHES.map<Product>((f) => ({

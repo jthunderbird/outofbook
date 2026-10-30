@@ -5,6 +5,7 @@
 // the challenge, unless a retry is spent within 3 seconds: then a fresh puzzle
 // takes the failed one's place (and a timeout gets 30 more seconds). The clock
 // stands still while the board acts out moves.
+import { unlockName } from "../eras";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Chess } from "chess.js";
 import LegionsBoard from "@outofbook/legions/LegionsBoard";
@@ -12,7 +13,7 @@ import type { Side } from "@outofbook/legions/figures";
 import { TRIBES } from "@outofbook/legions/tribes";
 import type { Screen } from "../App";
 import { CHALLENGES, MEDAL_NAMES, TREK_XP, challengeXp, clock, drawPuzzles, findChallenge, medalFor, medalTimes, worldOf, type Medal, type Puzzle, type Tally } from "../puzzles";
-import { award, getProfile, myLook, myMode, owns, update, useProfile, type Reward } from "../profile";
+import { award, getProfile, myEra, myLook, myMode, owns, update, useProfile, type Reward } from "../profile";
 import { money, puzzleCredits } from "../economy";
 import { Check, Clock, Coins, LockOpen, RotateCcw, Trophy, Volume2, VolumeX, X } from "lucide-react";
 
@@ -119,8 +120,8 @@ export function PuzzleRun({ id, go }: { id: string; go: (s: Screen) => void }) {
       trek: { ...q.trek, cleared, medals, total: add(q.trek.total), run: add(q.trek.run), finished: q.trek.finished || finishing, runs: q.trek.runs + (finishing ? 1 : 0) },
     }));
     if (first) {
-      // The whole trek done: Retro mode the first time, a large XP lump after.
-      const items = finishing && before.runs === 0 ? (["mode:retro"] as const) : [];
+      // The whole trek done: Retro mode and the 16-bit era the first time, a large XP lump after.
+      const items = finishing && before.runs === 0 ? (["mode:retro", "mode:16bit"] as const) : [];
       setReward(award(challengeXp(c) + (finishing && before.runs > 0 ? TREK_XP : 0), [...items], puzzleCredits(c.stage)));
       setComplete(finishing);
     }
@@ -232,9 +233,10 @@ export function PuzzleRun({ id, go }: { id: string; go: (s: Screen) => void }) {
           tribes={tribes}
           court={world.court}
           glow={p.glow}
-          pixel={p.retro && owns(p, "mode:retro")}
+          pixel={!myEra(p) && p.retro && owns(p, "mode:retro")}
           looks={{ [mine]: myLook(p) }}
-          mode={myMode(p)}
+          mode={myEra(p) ? null : myMode(p)}
+          era={myEra(p)}
         />
       </div>
       <div className="board" ref={frame} />
@@ -338,7 +340,7 @@ export function PuzzleRun({ id, go }: { id: string; go: (s: Screen) => void }) {
                 </div>
                 {reward.unlocked.map((i) => (
                   <div key={i} className="unlock">
-                    <LockOpen size={16} style={{ verticalAlign: -3 }} /> Unlocked {i === "mode:retro" ? "Retro mode" : i}
+                    <LockOpen size={16} style={{ verticalAlign: -3 }} /> Unlocked {unlockName(i)}
                   </div>
                 ))}
               </>

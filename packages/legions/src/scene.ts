@@ -51,6 +51,7 @@ import type { Stage, Tribe } from "./tribe";
 import { LegionsSound } from "./sound";
 import { dressFigure, type Look } from "./looks";
 import { FIGURE_LAYER, SkinPass, type Mode } from "./modes";
+import { stormRetro, type RetroEra } from "./retro/stormRetro";
 
 const FILES = "abcdefgh";
 const boardOf = (fen: string) => fen.split(" ")[0];
@@ -374,6 +375,24 @@ export class LegionsScene {
 
   /** Each side's tribe; the figures on the board are rebuilt in the new tribes. */
   setTribes(t: Record<Side, Tribe>) {
+    this.picked = t;
+    this.dress();
+  }
+
+  /** A console era for the tribes that have one (the Stormcourt's retro skins), or null. */
+  setEra(era: RetroEra | null) {
+    if (era === this.era) return;
+    this.era = era;
+    this.dress();
+  }
+  private era: RetroEra | null = null;
+  private picked: Record<Side, Tribe> | null = null;
+
+  /** Puts each side's picked tribe in the era's skin where it has one; the figures are rebuilt if that changed anything. */
+  private dress() {
+    if (!this.picked) return;
+    const skin = (t: Tribe) => (this.era && t.id === "stormcourt" ? stormRetro(this.era) : t);
+    const t = { w: skin(this.picked.w), b: skin(this.picked.b) };
     if (t.w === this.tribes.w && t.b === this.tribes.b) return;
     this.tribes = t;
     this.loadTribes();

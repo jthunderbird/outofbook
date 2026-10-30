@@ -1,5 +1,6 @@
 // The settings a player may change mid-game (and on the Settings screen):
 // their name, sound, glow and (once won) Retro mode, Noir and Sketch.
+import { EraPicker } from "./EraPicker";
 import { Lock } from "lucide-react";
 import { owns, update, useProfile } from "../profile";
 
@@ -33,7 +34,7 @@ export function GameSettings() {
       </div>
       <div className="toggle">
         <span>
-          Retro mode
+          Retro mode (other tribes)
           <div className="muted" style={{ fontSize: 13, maxWidth: 360 }}>
             {owns(p, "mode:retro") ? "The tribes drawn as a 16-bit game would, 3D ones included." : "Finish the puzzle trek to unlock."}
           </div>
@@ -44,6 +45,7 @@ export function GameSettings() {
           <Lock size={18} aria-label="Locked" />
         )}
       </div>
+      <EraPicker />
       {(
         [
           ["noir", "Noir", "The tribes as a black-and-white film, grain and all."],

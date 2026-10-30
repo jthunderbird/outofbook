@@ -5,6 +5,7 @@
 // most room. Perks (best-move hint, take-back) spend charges. The result waits
 // for the board to finish acting out the last move, then shows the XP and
 // anything unlocked.
+import { unlockName } from "../eras";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Chess } from "chess.js";
 import LegionsBoard from "@outofbook/legions/LegionsBoard";
@@ -14,7 +15,7 @@ import { court } from "@outofbook/legions/courts";
 import type { Screen } from "../App";
 import { findBattle } from "../campaign";
 import { bestMove, getMaia, maiaMove, unwatchMaia, type MaiaStatus } from "../opponent";
-import { award, myLook, myMode, owns, update, useProfile, type ItemId, type Reward } from "../profile";
+import { award, myEra, myLook, myMode, owns, update, useProfile, type ItemId, type Reward } from "../profile";
 import { gameCredits, money } from "../economy";
 import { CircleArrowUp, Coins, Flag, Lightbulb, LockOpen, Settings as Cog, Undo2, Volume2, VolumeX, X } from "lucide-react";
 import { Captured } from "../components/Captured";
@@ -40,6 +41,7 @@ type Outcome = { result: "win" | "loss" | "draw"; why: string };
 const ITEM_NAMES: Record<string, string> = { tribe: "Tribe", court: "Court" };
 const itemName = (id: ItemId) => {
   const [kind, name] = id.split(":");
+  if (kind === "mode") return unlockName(id);
   const t = kind === "tribe" ? TRIBES[name]?.name : court(name).name;
   return `${ITEM_NAMES[kind] ?? kind}: ${t ?? name}`;
 };
@@ -177,9 +179,10 @@ export function Game({ setup, go }: { setup: GameSetup; go: (s: Screen) => void 
           tribes={tribes}
           court={courtId}
           glow={p.glow}
-          pixel={p.retro && owns(p, "mode:retro")}
+          pixel={!myEra(p) && p.retro && owns(p, "mode:retro")}
           looks={{ [me]: myLook(p) }}
-          mode={myMode(p)}
+          mode={myEra(p) ? null : myMode(p)}
+          era={myEra(p)}
           hint={hint}
         />
       </div>

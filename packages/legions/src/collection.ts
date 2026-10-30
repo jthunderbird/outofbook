@@ -484,7 +484,7 @@ export class CollectionScene {
       // Close to the poster, so they stay centered on it from any angle.
       g.position.set(win.x, y - 0.15, 0.3);
       const tc = tokenCanvas(item.id);
-      const tt = item.id === "mode:retro" ? pixelTexture(item.locked ? grayed(tc) : tc) : tex(item.locked ? grayed(tc) : tc);
+      const tt = item.id === "mode:retro" || item.id === "mode:8bit" || item.id === "mode:16bit" ? pixelTexture(item.locked ? grayed(tc) : tc) : tex(item.locked ? grayed(tc) : tc);
       const mat = new MeshBasicMaterial({ map: this.own(tt), transparent: true, toneMapped: false, side: DoubleSide });
       const m = new Mesh(new PlaneGeometry(1.3, 0.81), mat);
       g.add(m);

@@ -1,6 +1,8 @@
 // The Store: everything that can be bought with credits, laid out like a shop
 // (a card for each product under its section, with its price). Products and
 // prices are in economy.ts. Items already owned stay on the shelf, marked.
+import { tokenCanvas } from "@outofbook/legions/tokens";
+import { eraByItem } from "../eras";
 import { useState } from "react";
 import { shelfArt } from "@outofbook/legions/collection";
 import type { Screen } from "../App";
@@ -41,7 +43,7 @@ export function Store({ go }: { go: (s: Screen) => void }) {
           <h3>{section}</h3>
           <div className="store-grid">
             {PRODUCTS.filter((x) => x.section === section).map((x) => {
-              const art = x.item ? shelfArt(x.item.startsWith("mode:") ? `court:${x.item.slice(5)}` : x.item) : undefined;
+              const art = x.item && eraByItem(x.item) ? tokenCanvas(x.item).toDataURL() : x.item ? shelfArt(x.item.startsWith("mode:") ? `court:${x.item.slice(5)}` : x.item) : undefined;
               const Perk = x.perk ? PERK_ICON[x.perk.id] : null;
               const owned = have(x);
               const afford = p.credits >= price(x);

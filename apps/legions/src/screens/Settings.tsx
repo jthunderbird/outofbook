@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ERAS } from "../eras";
 import type { Screen } from "../App";
 import { resetProfile, update } from "../profile";
 import { Wallet } from "../components/Wallet";
@@ -49,6 +50,7 @@ export function Settings({ go }: { go: (s: Screen) => void }) {
                     "mode:retro" as const,
                     "mode:noir" as const,
                     "mode:sketch" as const,
+                    ...ERAS.map((e) => e.item),
                   ],
                 }))
               }

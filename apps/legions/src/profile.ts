@@ -4,6 +4,8 @@
 import { useSyncExternalStore } from "react";
 import { COURTS } from "@outofbook/legions/courts";
 import { MODES, type Mode } from "@outofbook/legions/modes";
+import type { RetroEra } from "@outofbook/legions/retro/stormRetro";
+import { eraOf } from "./eras";
 import { NEW_TREK, type Trek } from "./puzzles";
 import { price, type Product } from "./economy";
 
@@ -33,6 +35,8 @@ export interface Profile {
   retro: boolean;
   /** Another way of drawing every battle ("noir", "sketch"), or "" for none. Needs mode:<id>. */
   mode: string;
+  /** The console era the Stormcourt is drawn in ("8", "16", "32", "64", "128"), or "" for its own look. Needs mode:<n>bit. */
+  era: string;
   /** Levels already rewarded (perk charges are given once per level). */
   rewardedLevel: number;
 }
@@ -51,6 +55,7 @@ const FRESH: Profile = {
   glow: true,
   retro: false,
   mode: "",
+  era: "",
   rewardedLevel: 1,
 };
 
@@ -63,6 +68,7 @@ export const LEVEL_UNLOCKS: Record<number, ItemId[]> = {
   3: ["court:storm"],
   4: ["court:ember"],
   5: ["court:forest"],
+  6: ["mode:8bit"],
 };
 
 function load(): Profile {
@@ -76,6 +82,9 @@ function load(): Profile {
     }
     // Every player owns the starter tribe's home, the Tournament Hall.
     if (saved?.owned && !saved.owned.includes("court:staunton")) saved.owned.push("court:staunton");
+    // Retro mode's owners have the 16-bit era too, and keep it on if Retro mode was.
+    if (saved?.owned?.includes("mode:retro") && !saved.owned.includes("mode:16bit")) saved.owned.push("mode:16bit");
+    if (saved && saved.era === undefined && saved.retro && saved.owned?.includes("mode:16bit")) saved.era = "16";
     if (saved) return { ...FRESH, ...saved, equipped: { ...FRESH.equipped, ...saved.equipped }, perks: { ...FRESH.perks, ...saved.perks }, trek: { ...FRESH.trek, ...saved.trek } };
   } catch {
     /* private mode or bad data: start fresh */
@@ -123,6 +132,11 @@ export function myLook(p: Profile) {
     color: color !== "original" && owns(p, `color:${color}`) ? color : undefined,
   };
 }
+/** The console era the Stormcourt is drawn in, if one is chosen and owned. */
+export const myEra = (p: Profile): RetroEra | null => {
+  const e = eraOf(p.era);
+  return e && owns(p, e.item) ? e.era : null;
+};
 /** The way every battle is drawn besides Retro mode, if owned. */
 export const myMode = (p: Profile) => ((MODES as readonly string[]).includes(p.mode) && owns(p, `mode:${p.mode}`) ? (p.mode as Mode) : null);
 

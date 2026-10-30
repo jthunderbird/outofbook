@@ -2,6 +2,7 @@
 // tribe you face, the stage (court) to fight on, your side and Maia's strength.
 // Your tribe and stage are remembered as your equipped ones; tribes and courts
 // not yet won are shown locked.
+import { EraPicker } from "../components/EraPicker";
 import { useState } from "react";
 import type { Side } from "@outofbook/legions/figures";
 import { COURTS } from "@outofbook/legions/courts";
@@ -77,7 +78,7 @@ export function QuickPlay({ go }: { go: (s: Screen) => void }) {
         </div>
         <div className="toggle">
           <span>
-            Retro mode
+            Retro mode (other tribes)
             <div className="muted" style={{ fontSize: 13, maxWidth: 360 }}>
               {owns(p, "mode:retro") ? "The tribes drawn as a 16-bit game would, 3D ones included." : "Finish the puzzle trek to unlock."}
             </div>
@@ -88,6 +89,7 @@ export function QuickPlay({ go }: { go: (s: Screen) => void }) {
             <Lock size={18} aria-label="Locked" />
           )}
         </div>
+        <EraPicker />
         <div>
           <div style={{ marginBottom: 8 }}>You play</div>
           <div className="seg">
