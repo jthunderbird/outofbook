@@ -8,12 +8,12 @@ import { ROLES, type Role } from "@outofbook/legions/retro/palettes";
 import { board, mount3d, type Source } from "./solid";
 import type { Era3d } from "@outofbook/legions/retro/kit3d";
 import type { Anim, Kind } from "@outofbook/legions/retro/action";
-import { KITS, STORM_KIT } from "@outofbook/legions/retro/kits";
+import { KITS, THORN_KIT } from "@outofbook/legions/retro/kits";
 import { PixelStage } from "./pixel";
 import { Stage3d } from "./stage3d";
 
 /** The tribe being shown: ?tribe=stormcourt (the default) or ?tribe=thornwood. */
-const KIT = KITS[new URLSearchParams(location.search).get("tribe") ?? ""] ?? STORM_KIT;
+const KIT = KITS[new URLSearchParams(location.search).get("tribe") ?? ""] ?? THORN_KIT;
 board.pal = KIT.pal.w;
 const { action, frame, solo } = { action: KIT.action, frame: KIT.frame, solo: KIT.solo };
 
