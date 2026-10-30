@@ -23,8 +23,6 @@ const ABOUT: Record<string, string> = {
   "tribe:restless": "A graveyard that never rests: skeletons and zombies, gravestone rooks that pull their prey under, witches on brooms, werewolves, a vampire lord and his bride.",
   "mode:retro": "Your tribes drawn as a 16-bit game would, 3D ones included. Comes with the Epoch Plains (2D) court. Also in Settings.",
   ...Object.fromEntries(ERAS.map((e) => [e.item, `${e.about} Turn it on in Settings, or here.`])),
-  "mode:noir": "Your tribes as a black-and-white film: hard light and grain. Comes with the Back Alley court. Also in Settings.",
-  "mode:sketch": "Your tribes drawn in pencil on paper, lines and hatching. Comes with the Sketchbook Desk court. Also in Settings.",
   "finish:original": "Your tribe as it was made.",
   "finish:gold": "Your tribe cast in gold: bright gold for the light side, old gold for the dark.",
   "finish:crystal": "Your tribe in clear crystal.",
@@ -50,7 +48,7 @@ function howToGet(id: ItemId) {
   if (skin) return `Comes with the ${skin === "retro" ? "Retro" : skin[0].toUpperCase() + skin.slice(1)} skin`;
   const era = eraByItem(id);
   if (era) return era.how;
-  if (/^(finish|color):|^mode:(noir|sketch)$/.test(id)) return "Buy in the Store";
+  if (/^(finish|color):/.test(id)) return "Buy in the Store";
   if (id === "mode:retro") return "Finish the puzzle trek";
   return "Coming soon";
 }
@@ -76,12 +74,7 @@ function shelves(p: Profile): { rows: ShelfRow[]; modes: ShelfItem[] } {
       // Outfits fit every tribe; the first is a placeholder until it is made.
       { title: "Outfits", kind: "figures", items: [item("outfit:80s", "80s", false)] },
     ],
-    modes: [
-      ...ERAS.map((e) => item(e.item, e.name, p.era === String(e.era))),
-      item("mode:noir", "Noir", p.mode === "noir"),
-      item("mode:retro", "Retro mode", p.retro),
-      item("mode:sketch", "Sketch", p.mode === "sketch"),
-    ],
+    modes: [...ERAS.map((e) => item(e.item, e.name, p.era === String(e.era))), item("mode:retro", "Retro mode", p.retro)],
   };
 }
 
@@ -112,7 +105,6 @@ export function Collection({ go }: { go: (s: Screen) => void }) {
     else if (kind === "court" || kind === "finish" || kind === "color") update((q) => ({ ...q, equipped: { ...q.equipped, [kind]: name } }));
     else if (eraByItem(id)) update((q) => ({ ...q, era: q.era === String(eraByItem(id)!.era) ? "" : String(eraByItem(id)!.era) }));
     else if (name === "retro") update((q) => ({ ...q, retro: !q.retro }));
-    else update((q) => ({ ...q, mode: q.mode === name ? "" : name }));
   };
   const kind = it?.id.split(":")[0];
   const court = kind === "court" ? COURTS.find((c) => `court:${c.id}` === it!.id) : undefined;

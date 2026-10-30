@@ -1,7 +1,7 @@
 // The console-era skins: the Stormcourt drawn as an 8, 16, 32, 64 or 128-bit game
 // would (packages/legions/src/retro). Each is an item the player owns ("mode:16bit"),
-// and one at a time can be on (the profile's era). They replace the old Retro, Noir
-// and Sketch skins tribe by tribe; until every tribe has its eras those stay for the rest.
+// and one at a time can be on (the profile's era). They replace the old skins: Noir
+// and Sketch are gone, and Retro stays only until every tribe has its eras.
 import type { RetroEra } from "@outofbook/legions/retro/stormRetro";
 import type { ItemId } from "./profile";
 

@@ -62,8 +62,6 @@ const ERA_BASE: Record<string, number> = { "mode:32bit": 2500, "mode:64bit": 300
 
 export const PRODUCTS: Product[] = [
   ...ERAS.filter((e) => e.item in ERA_BASE).map<Product>((e) => ({ id: e.item, name: e.name, blurb: e.about, section: "Skins", item: e.item, base: ERA_BASE[e.item] })),
-  { id: "mode:noir", name: "Noir", blurb: "Your tribes as a black-and-white film. Comes with the Back Alley court.", section: "Skins", item: "mode:noir", base: 2500 },
-  { id: "mode:sketch", name: "Sketch", blurb: "Your tribes in pencil on paper. Comes with the Sketchbook Desk court.", section: "Skins", item: "mode:sketch", base: 2500 },
   ...FINISHES.map<Product>((f) => ({
     id: `finish:${f.id}`,
     name: f.name,

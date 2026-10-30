@@ -3,7 +3,6 @@
 // whatever unlocked them (a level, a campaign win, later a purchase).
 import { useSyncExternalStore } from "react";
 import { COURTS } from "@outofbook/legions/courts";
-import { MODES, type Mode } from "@outofbook/legions/modes";
 import type { RetroEra } from "@outofbook/legions/retro/stormRetro";
 import { eraOf } from "./eras";
 import { NEW_TREK, type Trek } from "./puzzles";
@@ -33,8 +32,6 @@ export interface Profile {
   glow: boolean;
   /** Retro mode: every battle drawn at 16-bit resolution and palette, 3D tribes included. Needs mode:retro. */
   retro: boolean;
-  /** Another way of drawing every battle ("noir", "sketch"), or "" for none. Needs mode:<id>. */
-  mode: string;
   /** The console era the Stormcourt is drawn in ("8", "16", "32", "64", "128"), or "" for its own look. Needs mode:<n>bit. */
   era: string;
   /** Levels already rewarded (perk charges are given once per level). */
@@ -54,7 +51,6 @@ const FRESH: Profile = {
   name: "Player",
   glow: true,
   retro: false,
-  mode: "",
   era: "",
   rewardedLevel: 1,
 };
@@ -82,6 +78,19 @@ function load(): Profile {
     }
     // Every player owns the starter tribe's home, the Tournament Hall.
     if (saved?.owned && !saved.owned.includes("court:staunton")) saved.owned.push("court:staunton");
+    // Noir and Sketch became eras: their owners have the 32 and 64-bit ones, bought at the same price.
+    if (saved?.owned) {
+      const swap = (from: string, to: string) => {
+        if (saved.owned.includes(from)) saved.owned = [...saved.owned.filter((i: string) => i !== from), ...(saved.owned.includes(to) ? [] : [to])];
+      };
+      swap("mode:noir", "mode:32bit");
+      swap("mode:sketch", "mode:64bit");
+      saved.owned = saved.owned.filter((i: string) => i !== "court:noir" && i !== "court:sketch");
+      if (saved.equipped?.court === "noir" || saved.equipped?.court === "sketch") saved.equipped.court = "staunton";
+      if (saved.mode === "noir") saved.era ||= "32";
+      if (saved.mode === "sketch") saved.era ||= "64";
+      delete saved.mode;
+    }
     // Retro mode's owners have the 16-bit era too, and keep it on if Retro mode was.
     if (saved?.owned?.includes("mode:retro") && !saved.owned.includes("mode:16bit")) saved.owned.push("mode:16bit");
     if (saved && saved.era === undefined && saved.retro && saved.owned?.includes("mode:16bit")) saved.era = "16";
@@ -137,9 +146,6 @@ export const myEra = (p: Profile): RetroEra | null => {
   const e = eraOf(p.era);
   return e && owns(p, e.item) ? e.era : null;
 };
-/** The way every battle is drawn besides Retro mode, if owned. */
-export const myMode = (p: Profile) => ((MODES as readonly string[]).includes(p.mode) && owns(p, `mode:${p.mode}`) ? (p.mode as Mode) : null);
-
 /** What a game's end brought: XP, a level reached, items unlocked. */
 export interface Reward {
   xp: number;

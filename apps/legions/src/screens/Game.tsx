@@ -15,7 +15,7 @@ import { court } from "@outofbook/legions/courts";
 import type { Screen } from "../App";
 import { findBattle } from "../campaign";
 import { bestMove, getMaia, maiaMove, unwatchMaia, type MaiaStatus } from "../opponent";
-import { award, myEra, myLook, myMode, owns, update, useProfile, type ItemId, type Reward } from "../profile";
+import { award, myEra, myLook, owns, update, useProfile, type ItemId, type Reward } from "../profile";
 import { gameCredits, money } from "../economy";
 import { CircleArrowUp, Coins, Flag, Lightbulb, LockOpen, Settings as Cog, Undo2, Volume2, VolumeX, X } from "lucide-react";
 import { Captured } from "../components/Captured";
@@ -181,7 +181,6 @@ export function Game({ setup, go }: { setup: GameSetup; go: (s: Screen) => void 
           glow={p.glow}
           pixel={!myEra(p) && p.retro && owns(p, "mode:retro")}
           looks={{ [me]: myLook(p) }}
-          mode={myEra(p) ? null : myMode(p)}
           era={myEra(p)}
           hint={hint}
         />

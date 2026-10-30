@@ -50,7 +50,7 @@ import { stormcourt } from "./stormcourt";
 import type { Stage, Tribe } from "./tribe";
 import { LegionsSound } from "./sound";
 import { dressFigure, type Look } from "./looks";
-import { FIGURE_LAYER, SkinPass, type Mode } from "./modes";
+import { FIGURE_LAYER, SkinPass } from "./modes";
 import { stormRetro, type RetroEra } from "./retro/stormRetro";
 
 const FILES = "abcdefgh";
@@ -494,22 +494,15 @@ export class LegionsScene {
   }
   private looks: Partial<Record<Side, Look>> = {};
 
-  /** A way of drawing the whole picture (Noir, Sketch), or null. */
-  setMode(mode: Mode | null) {
-    if (mode === this.mode) return;
-    this.mode = mode;
-    this.post();
-  }
-  private mode: Mode | null = null;
   private skinPass: SkinPass | null = null;
 
-  /** The effects pipeline: a skin on the figures (Retro, Noir, Sketch), bloom for glow; none (plain rendering) when neither. */
+  /** The effects pipeline: a skin on the figures (Retro), bloom for glow; none (plain rendering) when neither. */
   private post() {
     this.composer?.dispose();
     this.skinPass?.dispose();
     this.composer = null;
     this.skinPass = null;
-    const skin = this.pixel ? "retro" : this.mode;
+    const skin = this.pixel ? "retro" : null;
     if (!this.glow && !skin) return;
     const c = (this.composer = new EffectComposer(this.renderer));
     c.addPass(skin ? (this.skinPass = new SkinPass(this.scene, this.camera, () => this.live, skin)) : new RenderPass(this.scene, this.camera));

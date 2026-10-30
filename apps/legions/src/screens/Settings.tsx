@@ -48,8 +48,6 @@ export function Settings({ go }: { go: (s: Screen) => void }) {
                     ...FINISHES.map((f) => `finish:${f.id}` as const),
                     ...COLORS.map((c) => `color:${c.id}` as const),
                     "mode:retro" as const,
-                    "mode:noir" as const,
-                    "mode:sketch" as const,
                     ...ERAS.map((e) => e.item),
                   ],
                 }))

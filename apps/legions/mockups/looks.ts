@@ -6,7 +6,6 @@ import { LegionsScene } from "@outofbook/legions/scene";
 import { TRIBES, tribe } from "@outofbook/legions/tribes";
 import { COURTS } from "@outofbook/legions/courts";
 import { COLORS, FINISHES, type Look } from "@outofbook/legions/looks";
-import { MODES, type Mode } from "@outofbook/legions/modes";
 import type { Side } from "@outofbook/legions/figures";
 
 const s = new LegionsScene(document.getElementById("stage")!);
@@ -46,7 +45,10 @@ pick("side", "Look on", [
 ]);
 pick("finish", "Finish", [["", "Original"], ...FINISHES.map((f): [string, string] => [f.id, f.name])]);
 pick("color", "Color", [["", "Original"], ...COLORS.map((c): [string, string] => [c.id, c.name])]);
-pick("skin", "Skin", [["", "None"], ["retro", "Retro"], ...MODES.map((m): [string, string] => [m, m[0].toUpperCase() + m.slice(1)])]);
+pick("skin", "Skin", [
+  ["", "None"],
+  ["retro", "Retro"],
+]);
 pick(
   "court",
   "Court",
@@ -75,7 +77,6 @@ function apply() {
   s.setCourt(state.court);
   s.setGlow(state.glow === "on");
   s.setPixel(state.skin === "retro");
-  s.setMode(state.skin && state.skin !== "retro" ? (state.skin as Mode) : null);
 }
 apply();
 s.setPosition("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");

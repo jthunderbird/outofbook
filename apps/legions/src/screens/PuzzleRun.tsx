@@ -13,7 +13,7 @@ import type { Side } from "@outofbook/legions/figures";
 import { TRIBES } from "@outofbook/legions/tribes";
 import type { Screen } from "../App";
 import { CHALLENGES, MEDAL_NAMES, TREK_XP, challengeXp, clock, drawPuzzles, findChallenge, medalFor, medalTimes, worldOf, type Medal, type Puzzle, type Tally } from "../puzzles";
-import { award, getProfile, myEra, myLook, myMode, owns, update, useProfile, type Reward } from "../profile";
+import { award, getProfile, myEra, myLook, owns, update, useProfile, type Reward } from "../profile";
 import { money, puzzleCredits } from "../economy";
 import { Check, Clock, Coins, LockOpen, RotateCcw, Trophy, Volume2, VolumeX, X } from "lucide-react";
 
@@ -235,7 +235,6 @@ export function PuzzleRun({ id, go }: { id: string; go: (s: Screen) => void }) {
           glow={p.glow}
           pixel={!myEra(p) && p.retro && owns(p, "mode:retro")}
           looks={{ [mine]: myLook(p) }}
-          mode={myEra(p) ? null : myMode(p)}
           era={myEra(p)}
         />
       </div>
