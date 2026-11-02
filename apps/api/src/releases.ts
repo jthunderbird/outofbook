@@ -23,6 +23,10 @@ const APPS: Record<string, { name: string; about: string }> = {
     name: "Chess Legions",
     about: "The 3D chess game: tribes of pieces that fight out every move, a campaign of battles to win them, and an opponent that plays like a human. Works offline.",
   },
+  adventurerealms: {
+    name: "Adventure Realms (fan prototype)",
+    about: "A private prototype of the Adventure Realms deck-building board game by Pete Jank, built for his review: the base game against bots on a pixel-art HD-2D table. Not for release. Works offline.",
+  },
 };
 
 export interface Release {
