@@ -5,6 +5,8 @@ import { gzipSync } from "node:zlib";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { buildApp, SAVE_LIMIT } from "../src/app.js";
+import { fakeClaude } from "../src/claudeFake.js";
+import type { ClaudeCall } from "../src/claude.js";
 import { migrate } from "../src/db.js";
 import type { FastifyInstance } from "fastify";
 
@@ -16,6 +18,8 @@ describe.runIf(url)("API", () => {
   let pool: pg.Pool;
   let app: FastifyInstance;
   const as = (user: string) => ({ "x-dev-user": user });
+  const usedKeys: string[] = [];
+  const KEY = "sk-ant-api03-" + "x".repeat(40) + "WXYZ";
   const game = (i: number) => ({ id: `g${i}`, date: Date.UTC(2026, 0, 1) + i, sans: ["e4"] });
 
   beforeAll(async () => {
@@ -24,8 +28,21 @@ describe.runIf(url)("API", () => {
     const u = new URL(url!);
     u.pathname = `/${dbName}`;
     pool = new pg.Pool({ connectionString: u.toString() });
-    expect(await migrate(pool)).toEqual(["001_init"]);
-    app = await buildApp({ pool, unlimited: new Set(["bigsaver"]), devAuth: true, lichessAccount: async (h) => (h === "Bearer good" ? { id: "Tokenuser", username: "TokenUser" } : null) });
+    expect(await migrate(pool)).toEqual(["001_init", "002_ai_master"]);
+    // Claude is faked: tests never spend API credits. The fake records the key it was given.
+    const claude: ClaudeCall = async (key, ...rest) => {
+      usedKeys.push(key);
+      return fakeClaude(key, ...rest);
+    };
+    app = await buildApp({
+      pool,
+      unlimited: new Set(["bigsaver"]),
+      devAuth: true,
+      claudeKeySecret: "test-secret",
+      claude,
+      claudeRateLimit: 5,
+      lichessAccount: async (h) => (h === "Bearer good" ? { id: "Tokenuser", username: "TokenUser" } : null),
+    });
   });
   afterAll(async () => {
     await app?.close();
@@ -111,5 +128,73 @@ describe.runIf(url)("API", () => {
     const strict = await buildApp({ pool, unlimited: new Set(), devAuth: false });
     expect((await strict.inject({ url: "/api/me", headers: as("alice") })).statusCode).toBe(401);
     await strict.close();
+  });
+
+  describe("AI Master: the API key and the Claude proxy", () => {
+    const ask = (user: string, turns: unknown, kind = "coach") => app.inject({ method: "POST", url: "/api/claude", headers: as(user), payload: { kind, turns } });
+    const lines = (body: string) =>
+      body
+        .trim()
+        .split("\n")
+        .map((l) => JSON.parse(l));
+
+    it("stores the key write-only: /api/me shows only its last 4 characters", async () => {
+      expect((await app.inject({ method: "PUT", url: "/api/claude-key", headers: as("carol"), payload: { key: "not-a-key" } })).statusCode).toBe(400);
+      const put = await app.inject({ method: "PUT", url: "/api/claude-key", headers: as("carol"), payload: { key: KEY } });
+      expect(put.json()).toEqual({ last4: "WXYZ" });
+      const me = (await app.inject({ url: "/api/me", headers: as("carol") })).json();
+      expect(me.claudeKey).toEqual({ last4: "WXYZ" });
+      expect(JSON.stringify(me)).not.toContain("sk-ant");
+      const row = await pool.query("SELECT claude_key_enc FROM users WHERE id = 'carol'");
+      expect(row.rows[0].claude_key_enc.toString("latin1")).not.toContain("sk-ant");
+    });
+
+    it("streams Claude's answer with the stored key, and returns the turn to keep", async () => {
+      const r = await ask("carol", [{ role: "user", content: "Mistake trigger. 1. e4 e5" }]);
+      expect(r.statusCode).toBe(200);
+      const out = lines(r.body);
+      expect(
+        out
+          .filter((l) => l.t === "text")
+          .map((l) => l.v)
+          .join(""),
+      ).toBe("[fake coach] Mistake trigger. 1. e4 e5");
+      expect(out.at(-1)).toMatchObject({ t: "done", stop: "end_turn", content: [{ type: "text" }] });
+      expect(usedKeys.at(-1)).toBe(KEY);
+    });
+
+    it("refuses without a key, with a bad conversation, or an unknown kind", async () => {
+      expect((await ask("dave", [{ role: "user", content: "hi" }])).statusCode).toBe(409);
+      expect((await ask("carol", [{ role: "assistant", content: [] }])).statusCode).toBe(400);
+      expect(
+        (
+          await ask("carol", [
+            { role: "user", content: "a" },
+            { role: "assistant", content: [] },
+          ])
+        ).statusCode,
+      ).toBe(400);
+      expect((await ask("carol", [{ role: "user", content: "hi" }], "poem")).statusCode).toBe(400);
+      expect((await app.inject({ method: "POST", url: "/api/claude", payload: { kind: "coach", turns: [{ role: "user", content: "hi" }] } })).statusCode).toBe(401);
+    });
+
+    it("limits requests per hour", async () => {
+      await app.inject({ method: "PUT", url: "/api/claude-key", headers: as("erin"), payload: { key: KEY } });
+      const codes = [];
+      for (let i = 0; i < 6; i++) codes.push((await ask("erin", [{ role: "user", content: `q${i}` }])).statusCode);
+      expect(codes).toEqual([200, 200, 200, 200, 200, 429]);
+    });
+
+    it("removes the key", async () => {
+      expect((await app.inject({ method: "DELETE", url: "/api/claude-key", headers: as("carol") })).json()).toEqual({ deleted: true });
+      expect((await app.inject({ url: "/api/me", headers: as("carol") })).json().claudeKey).toBeNull();
+    });
+
+    it("stores a report on an AI answer", async () => {
+      const r = await app.inject({ method: "POST", url: "/api/ai-reports", headers: as("carol"), payload: { kind: "coach", answer: "Bad advice", context: { fen: "x" }, reason: "wrong" } });
+      expect(r.json()).toEqual({ reported: true });
+      const row = await pool.query("SELECT user_id, kind, answer, context FROM ai_reports");
+      expect(row.rows).toEqual([{ user_id: "carol", kind: "coach", answer: "Bad advice", context: { fen: "x" } }]);
+    });
   });
 });

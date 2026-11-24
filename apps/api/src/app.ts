@@ -9,6 +9,7 @@ import fastifyStatic from "@fastify/static";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type pg from "pg";
+import { anthropicCall, decryptKey, encryptKey, validTurns, type ClaudeCall, type ClaudeKind } from "./claude.js";
 import { registerReleases } from "./releases.js";
 
 export const SAVE_LIMIT = 200;
@@ -28,8 +29,12 @@ export interface AppOptions {
   /** Origins of other apps allowed to call the API: the bundled Android app runs at https://localhost. */
   corsOrigins?: string[];
   logger?: boolean;
-  /** Dev stack only: PoC pages post their results here and they go to the log. */
-  pocLog?: boolean;
+  /** Encrypts the users' Anthropic API keys at rest. Without it the API refuses to store keys. */
+  claudeKeySecret?: string;
+  /** How the API calls Claude; replaced by a fake in tests so they spend no credits. */
+  claude?: ClaudeCall;
+  /** Claude requests per user per hour. */
+  claudeRateLimit?: number;
 }
 
 const lichessAccount = async (authorization: string) => {
@@ -51,6 +56,12 @@ export async function buildApp(o: AppOptions): Promise<FastifyInstance> {
   });
   if (o.corsOrigins?.length) await app.register(cors, { origin: o.corsOrigins, methods: ["GET", "POST", "PUT", "DELETE"], maxAge: 86400 });
   app.addContentTypeParser("application/gzip", { parseAs: "buffer" }, (_req, body, done) => done(null, body));
+
+  // A hijacked (streamed) reply skips the CORS plugin's headers: the same rule by hand.
+  const corsHeaders = (req: FastifyRequest): Record<string, string> => {
+    const origin = req.headers.origin;
+    return origin && o.corsOrigins?.includes(origin) ? { "Access-Control-Allow-Origin": origin, Vary: "Origin" } : {};
+  };
 
   // A Lichess token identifies the user; we never see a password. Cached briefly.
   const tokenCache = new Map<string, { id: string; name: string; at: number }>();
@@ -82,19 +93,91 @@ export async function buildApp(o: AppOptions): Promise<FastifyInstance> {
 
   app.get("/api/health", async () => ({ ok: true }));
 
-  // The voice test page (PoC) sends each run here, so results are read from the dev log.
-  if (o.pocLog)
-    app.post("/api/poc/log", async (req) => {
-      app.log.info({ poc: req.body }, "poc result");
-      return { ok: true };
-    });
-
   app.get("/api/me", async (req, reply) => {
     const u = await userOf(req);
     if (!u) return reply.code(401).send({ error: "not logged in" });
     const unlimited = await upsertUser(u);
     const c = await pool.query("SELECT count(*)::int AS n FROM games WHERE user_id = $1", [u.id]);
-    return { username: u.name, unlimited, savedGames: c.rows[0].n, limit: unlimited ? null : SAVE_LIMIT };
+    const k = await pool.query("SELECT claude_key_last4 FROM users WHERE id = $1", [u.id]);
+    const last4 = k.rows[0]?.claude_key_last4 as string | null;
+    return { username: u.name, unlimited, savedGames: c.rows[0].n, limit: unlimited ? null : SAVE_LIMIT, claudeKey: last4 ? { last4 } : null };
+  });
+
+  // The user's Anthropic API key: write-only. Stored encrypted; only its last 4 characters come back.
+  app.put("/api/claude-key", async (req, reply) => {
+    const u = await userOf(req);
+    if (!u) return reply.code(401).send({ error: "not logged in" });
+    if (!o.claudeKeySecret) return reply.code(503).send({ error: "this server cannot store API keys (CLAUDE_KEY_SECRET is not set)" });
+    const key = String((req.body as { key?: unknown })?.key ?? "").trim();
+    if (!/^sk-ant-[A-Za-z0-9_-]{20,300}$/.test(key)) return reply.code(400).send({ error: "that does not look like an Anthropic API key (sk-ant-…)" });
+    await upsertUser(u);
+    await pool.query("UPDATE users SET claude_key_enc = $2, claude_key_last4 = $3 WHERE id = $1", [u.id, encryptKey(o.claudeKeySecret, key), key.slice(-4)]);
+    return { last4: key.slice(-4) };
+  });
+  app.delete("/api/claude-key", async (req, reply) => {
+    const u = await userOf(req);
+    if (!u) return reply.code(401).send({ error: "not logged in" });
+    await pool.query("UPDATE users SET claude_key_enc = NULL, claude_key_last4 = NULL WHERE id = $1", [u.id]);
+    return { deleted: true };
+  });
+
+  // Claude, with the user's stored key. The reply streams as NDJSON lines:
+  // {"t":"text","v":"…"} as text arrives, then {"t":"done","content":[…],"stop":"…"} or {"t":"error","v":"…"}.
+  const claude = o.claude ?? anthropicCall;
+  const perHour = o.claudeRateLimit ?? 120;
+  const recent = new Map<string, number[]>();
+  app.post("/api/claude", async (req, reply) => {
+    const u = await userOf(req);
+    if (!u) return reply.code(401).send({ error: "not logged in" });
+    const body = req.body as { kind?: ClaudeKind; turns?: unknown };
+    if (!body || !["coach", "explain", "repertoire"].includes(body.kind as string)) return reply.code(400).send({ error: "unknown kind" });
+    if (!validTurns(body.turns)) return reply.code(400).send({ error: "bad conversation" });
+    const now = Date.now();
+    const times = (recent.get(u.id) ?? []).filter((t) => now - t < 3_600_000);
+    if (times.length >= perHour) return reply.code(429).send({ error: `limit of ${perHour} AI requests an hour reached` });
+    const row = await pool.query("SELECT claude_key_enc FROM users WHERE id = $1", [u.id]);
+    const enc = row.rows[0]?.claude_key_enc as Buffer | null;
+    if (!enc || !o.claudeKeySecret) return reply.code(409).send({ error: "no API key saved: add yours in Settings" });
+    let key: string;
+    try {
+      key = decryptKey(o.claudeKeySecret, enc);
+    } catch {
+      return reply.code(409).send({ error: "the saved API key cannot be read: save it again in Settings" });
+    }
+    times.push(now);
+    recent.set(u.id, times);
+    reply.hijack();
+    const res = reply.raw;
+    res.writeHead(200, { "Content-Type": "application/x-ndjson; charset=utf-8", "Cache-Control": "no-store", "X-Accel-Buffering": "no", ...corsHeaders(req) });
+    const ac = new AbortController();
+    res.on("close", () => ac.abort());
+    const line = (x: unknown) => res.write(JSON.stringify(x) + "\n");
+    try {
+      const r = await claude(key, body.kind!, body.turns, (v) => line({ t: "text", v }), ac.signal);
+      line({ t: "done", content: r.content, stop: r.stop });
+    } catch (e) {
+      const status = (e as { status?: number }).status;
+      const msg = (e as { error?: { error?: { message?: string } } }).error?.error?.message ?? (e as Error).message;
+      app.log.warn({ status, msg }, "claude call failed");
+      line({ t: "error", v: status === 401 ? "Anthropic refused the saved API key." : msg });
+    }
+    res.end();
+  });
+
+  // "Report" on an AI answer.
+  app.post("/api/ai-reports", async (req, reply) => {
+    const u = await userOf(req);
+    const b = req.body as { kind?: string; answer?: string; context?: unknown; reason?: string };
+    if (!b || typeof b.answer !== "string" || !b.answer || b.answer.length > 20_000 || typeof b.kind !== "string") return reply.code(400).send({ error: "bad report" });
+    if (u) await upsertUser(u);
+    await pool.query("INSERT INTO ai_reports (user_id, kind, answer, context, reason) VALUES ($1, $2, $3, $4, $5)", [
+      u?.id ?? null,
+      b.kind.slice(0, 40),
+      b.answer,
+      b.context ? JSON.stringify(b.context) : null,
+      b.reason?.slice(0, 2000) ?? null,
+    ]);
+    return { reported: true };
   });
 
   // Account deletion (Google Play requires it): the user's games, model and user row.

@@ -26,7 +26,8 @@ import { localModel, modelHash, saveLocalModel, saveServerModel, serverModel } f
 import { runAnalysis, type AnalysisProgress } from "./lib/analysis";
 import { classify } from "@outofbook/core/classify";
 import { askRepertoire } from "./lib/claude";
-import { IN_APP } from "./lib/platform";
+import { useClaudeKey } from "./lib/claudeKey";
+import { ReportAi } from "./components/ReportAi";
 import { posKey, START_FEN, uciToSan } from "@outofbook/core/chess";
 import { defaultPoolSize } from "@outofbook/engines/engine";
 import { kvDel, kvGet, kvSet } from "./lib/evalCache";
@@ -73,7 +74,7 @@ const TITLES: Record<View, [string, string]> = {
   whocares: ["Book? Who cares", "Great moves nobody has named yet"],
   openings: ["Who left the book", "You or your opponent, per opening"],
   games: ["Games", "Your imported games"],
-  play: ["Play vs bot", "Drill your repertoire against Maia or Stockfish"],
+  play: ["Train", "Drill your repertoire against Maia, Stockfish or the AI Master"],
   lichess: ["Play on Lichess", "Real games, no assistance"],
   review: ["Game review", "One game against your repertoire"],
 };
@@ -85,6 +86,7 @@ export default function App() {
   const [model, setModel] = useState<RepertoireModel | null>(null);
   const [building, setBuilding] = useState(false);
   const [settings, setSettings] = useState<Settings>(loadSettings);
+  const claudeKey = useClaudeKey();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [cmdOpen, setCmdOpen] = useState(false);
@@ -379,7 +381,7 @@ export default function App() {
     { id: "whocares", label: "Book? Who cares", icon: Gem, group: "Analyze", disabled: !model },
     { id: "openings", label: "Who left the book", short: "Who left", icon: DoorOpen, group: "Analyze", disabled: !model },
     { id: "games", label: "Games", icon: ListOrdered, group: "Analyze", disabled: !model },
-    { id: "play", label: "Play vs bot", short: "Bots", icon: Bot, group: "Play" },
+    { id: "play", label: "Train", short: "Train", icon: Bot, group: "Play" },
     { id: "lichess", label: "Play on Lichess", short: "Lichess", icon: LichessIcon, group: "Play" },
     ...(reviewGame ? [{ id: "review", label: `${reviewGame.white} vs ${reviewGame.black}`, short: "Review", icon: FileSearch, group: "Game" as const, onClose: () => history.back() }] : []),
   ];
@@ -427,13 +429,13 @@ export default function App() {
         if (route && route !== "repertoire") setTab(route);
       } else if (route) setTab(route);
     }
-    if (!settings.claudeKey || IN_APP) {
+    if (claudeKey.status !== "set") {
       const found = note || (route ? `Opened ${TITLES[route][0]}.` : "No matching view or opening.");
-      setAnswer({ q, note: IN_APP ? found : `${found} Add an Anthropic API key in Settings for a written answer from Claude.` });
+      setAnswer({ q, note: `${found} ${claudeKey.status === "no-login" ? "Log in with Lichess and add" : "Add"} your Anthropic API key in Settings for a written answer from Claude.` });
       return;
     }
     setAnswer({ q, note, busy: true });
-    askRepertoire(settings.claudeKey, q, repertoireSummary(model, verdict, evalOf))
+    askRepertoire(q, repertoireSummary(model, verdict, evalOf), (text) => setAnswer({ q, note, text, busy: true }))
       .then((text) => setAnswer({ q, note, text }))
       .catch((e) => setAnswer({ q, note, err: String(e) }));
   };
@@ -602,7 +604,7 @@ export default function App() {
     );
   else if (model && tab === "openings") view = <OpeningsView openings={model.openings} colors={colors} minGames={minGames} evalOf={evalOf} onSelect={select} onExplore={openExplore} />;
   else if (model && tab === "games") view = <GamesView games={games} model={model} colors={colors} onOpen={openGame} />;
-  else if (tab === "play") view = <PlayBot model={model} start={botStart} depth={Math.min(settings.depth, 14)} onReview={reviewExtra} />;
+  else if (tab === "play") view = <PlayBot model={model} start={botStart} depth={Math.min(settings.depth, 14)} onReview={reviewExtra} summary={() => repertoireSummary(model, verdict, evalOf)} />;
   else if (tab === "review" && reviewGame)
     view = (
       <GameReview
@@ -631,8 +633,13 @@ export default function App() {
         </button>
       </div>
       {answer.note && <div className="text-sm text-muted">{answer.note}</div>}
-      {answer.busy && <div className="mt-1 text-sm">Claude is thinking…</div>}
+      {answer.busy && !answer.text && <div className="mt-1 text-sm">Claude is thinking…</div>}
       {answer.text && <div className="mt-2 text-[0.92rem] leading-relaxed whitespace-pre-wrap">{answer.text}</div>}
+      {answer.text && !answer.busy && (
+        <div className="mt-1.5">
+          <ReportAi kind="repertoire" answer={answer.text} context={{ question: answer.q }} />
+        </div>
+      )}
       {answer.err && (
         <Alert tone="bad" className="mt-2">
           {answer.err}

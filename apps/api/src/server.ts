@@ -2,6 +2,7 @@
 // (NODE_ENV=production) it also serves the built web app from STATIC_DIR.
 import pg from "pg";
 import { buildApp } from "./app.js";
+import { fakeClaude } from "./claudeFake.js";
 import { migrate } from "./db.js";
 
 const production = process.env.NODE_ENV === "production";
@@ -26,6 +27,8 @@ const app = await buildApp({
     .map((s) => s.trim())
     .filter(Boolean),
   logger: true,
-  pocLog: !production,
+  claudeKeySecret: process.env.CLAUDE_KEY_SECRET || undefined,
+  // Dev stack only: a canned coach that costs nothing (CLAUDE_FAKE=1).
+  claude: !production && process.env.CLAUDE_FAKE === "1" ? fakeClaude : undefined,
 });
 await app.listen({ host: "0.0.0.0", port: Number(process.env.PORT ?? 8080) });

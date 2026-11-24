@@ -1,32 +1,33 @@
 import { useState } from "react";
 import { Loader2, Sparkles } from "lucide-react";
 import { explainMove, type ExplainInput } from "../lib/claude";
-import { IN_APP } from "../lib/platform";
-import { loadSettings } from "../lib/settings";
+import { useClaudeKey } from "../lib/claudeKey";
+import { ReportAi } from "./ReportAi";
 import { Alert, Button } from "./ui";
 
-/** "Ask Claude" button that explains one move; needs an Anthropic API key in Settings. Not in the Android apps. */
-export const AskClaude = (p: { input: () => ExplainInput; disabled?: boolean }) => (IN_APP ? null : <AskClaudeButton {...p} />);
-
-function AskClaudeButton({ input, disabled }: { input: () => ExplainInput; disabled?: boolean }) {
+/** "Ask Claude" button that explains one move, with the Anthropic API key saved on the user's profile (Settings). */
+export function AskClaude({ input, disabled }: { input: () => ExplainInput; disabled?: boolean }) {
   const [text, setText] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const key = loadSettings().claudeKey;
+  const key = useClaudeKey();
+  const ready = key.status === "set";
   const ask = async () => {
     setBusy(true);
     setErr(null);
+    setText(null);
+    const inp = input();
     try {
-      setText(await explainMove(key, input()));
+      setText(await explainMove(inp, setText));
     } catch (e) {
-      setErr(String(e));
+      setErr(e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(false);
     }
   };
   return (
     <div onClick={(e) => e.stopPropagation()}>
-      <Button size="sm" variant="ghost" onClick={ask} disabled={!key || busy || disabled} title={key ? "Explain this move" : "Add an Anthropic API key in Settings"}>
+      <Button size="sm" variant="ghost" onClick={ask} disabled={!ready || busy || disabled} title={ready ? "Explain this move" : "Add your Anthropic API key in Settings"}>
         {busy ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}
         Ask Claude
       </Button>
@@ -36,6 +37,11 @@ function AskClaudeButton({ input, disabled }: { input: () => ExplainInput; disab
           style={{ borderColor: "color-mix(in oklab, var(--accent) 35%, transparent)", background: "color-mix(in oklab, var(--accent) 7%, transparent)" }}
         >
           {text}
+          {!busy && (
+            <div className="mt-1">
+              <ReportAi kind="explain" answer={text} />
+            </div>
+          )}
         </div>
       )}
       {err && (

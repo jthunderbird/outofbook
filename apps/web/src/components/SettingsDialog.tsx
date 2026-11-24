@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { MODES, useDesign } from "../design/design";
-import { IN_APP, IS_CAPACITOR } from "../lib/platform";
-import { deleteAccount, hasAuth } from "../lib/server";
+import { IS_CAPACITOR } from "../lib/platform";
+import { setClaudeKeyState, useClaudeKey } from "../lib/claudeKey";
+import { deleteAccount, hasAuth, removeClaudeKey, saveClaudeKey } from "../lib/server";
 import type { Settings } from "../lib/settings";
 import type { Verdict } from "@outofbook/core/types";
 import { Button, Dialog, Field, Input, Seg, Switch } from "./ui";
@@ -88,23 +89,76 @@ export function SettingsDialog({ open, value, onClose }: { open: boolean; value:
             ))}
           </div>
         </section>
-        {!IN_APP && (
-          <section className="flex flex-col gap-3">
-            <div className="ui-h2">Claude</div>
-            <Field label="Anthropic API key (kept in this browser only)" hint={'Used by "Ask Claude" on mistakes, in game review and in the chat layout. Billed to your own Anthropic API account.'}>
-              <Input type="password" value={s.claudeKey} onChange={(e) => setS({ ...s, claudeKey: e.target.value })} placeholder="sk-ant-…" />
-            </Field>
-          </section>
-        )}
+        <ClaudeKeySection oldKey={s.claudeKey} onOldKeyMoved={() => setS({ ...s, claudeKey: "" })} />
         <AccountSection />
-        {import.meta.env.VITE_VOICE_TEST === "1" && (
-          // AI Master PoC 3: test builds only (VITE_VOICE_TEST=1).
-          <a className="text-sm underline" href="voice-test.html">
-            Voice test (PoC)
-          </a>
-        )}
       </div>
     </Dialog>
+  );
+}
+
+/**
+ * The user's Anthropic API key, saved on their profile so the web app and the Android apps share it.
+ * Write-only: the server keeps it encrypted and shows only its last 4 characters. A key saved in this
+ * browser by an earlier version can be moved to the profile.
+ */
+function ClaudeKeySection({ oldKey, onOldKeyMoved }: { oldKey: string; onOldKeyMoved: () => void }) {
+  const key = useClaudeKey();
+  const [input, setInput] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const save = async (k: string, moved?: boolean) => {
+    setBusy(true);
+    setErr(null);
+    const r = await saveClaudeKey(k.trim());
+    setBusy(false);
+    if ("error" in r) return setErr(r.error);
+    setClaudeKeyState({ status: "set", last4: r.last4 });
+    setInput("");
+    if (moved) onOldKeyMoved();
+  };
+  const remove = async () => {
+    setBusy(true);
+    if (await removeClaudeKey()) setClaudeKeyState({ status: "none" });
+    setBusy(false);
+  };
+  return (
+    <section className="flex flex-col gap-3" data-testid="claude-key-section">
+      <div className="ui-h2">Claude (AI Master)</div>
+      <div className="text-sm text-muted">
+        Your own Anthropic API key powers the AI Master coach, "Ask Claude" and questions about your repertoire. It is saved encrypted on your OutOfBook profile, so the web app and the Android apps
+        share it, and usage is billed to your Anthropic account (about 10 cents for a coached game).
+      </div>
+      {key.status === "no-login" ? (
+        <div className="text-sm">Log in with Lichess to save a key on your profile.</div>
+      ) : key.status === "set" ? (
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <span>
+            Key saved: <span className="num">sk-ant-…{key.last4}</span>
+          </span>
+          <Button size="sm" variant="ghost" onClick={remove} disabled={busy}>
+            Remove
+          </Button>
+        </div>
+      ) : (
+        <Field label={key.status === "none" ? "Anthropic API key" : "Anthropic API key (checking…)"}>
+          <div className="flex gap-2">
+            <Input type="password" value={input} onChange={(e) => setInput(e.target.value)} placeholder="sk-ant-…" autoComplete="off" data-testid="claude-key-input" />
+            <Button size="sm" variant="primary" onClick={() => save(input)} disabled={busy || !input.trim()}>
+              Save key
+            </Button>
+          </div>
+        </Field>
+      )}
+      {oldKey && key.status !== "no-login" && key.status !== "set" && (
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <span>This browser has a key from an earlier version.</span>
+          <Button size="sm" variant="ghost" onClick={() => save(oldKey, true)} disabled={busy}>
+            Move it to my profile
+          </Button>
+        </div>
+      )}
+      {err && <div className="text-sm text-bad">{err}</div>}
+    </section>
   );
 }
 

@@ -12,7 +12,7 @@ function fromTwa() {
   }
 }
 export const IS_TWA = !IS_CAPACITOR && fromTwa();
-/** Either Android app. Claude answers are left out of the apps. */
+/** Either Android app. */
 export const IN_APP = IS_CAPACITOR || IS_TWA;
 
 /** The API's origin: the same as the page's, except in the bundled app, which talks to the public server. */

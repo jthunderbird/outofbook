@@ -1,6 +1,6 @@
 // Builds the web app for the bundled Android app into www/: the API calls go
 // to the public server, the service worker and the full Stockfish build (113 MB)
-// are left out, and Claude is hidden (see apps/web/src/lib/platform.ts).
+// are left out. Claude goes through the public server's /api/claude.
 import { execFileSync } from "node:child_process";
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";

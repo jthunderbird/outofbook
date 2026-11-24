@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { resolveVoice, VOICE_WORDS } from "../src/voiceMove";
-import { VOICE_PROMPTS } from "../src/voicePrompts";
+import { VOICE_PROMPTS } from "./voicePrompts";
 
 const asText = (r: ReturnType<typeof resolveVoice>) =>
   r.kind === "move"
@@ -47,4 +47,22 @@ describe("resolveVoice: Lichess's mishearing substitutions", () => {
   it('"queen the two" (e heard as the) is Qe2', () => expect(asText(resolveVoice("queen the two", CASTLES))).toBe("Qe2"));
   it('"bishop d five" (g heard as d) is Bg5', () => expect(asText(resolveVoice("bishop d five", CASTLES))).toBe("Bg5"));
   it("keeps an exact legal reading over any substitution", () => expect(asText(resolveVoice("knight c three", START))).toBe("Nc3"));
+});
+
+describe("resolveVoice: OutOfBook's commands and guesses", () => {
+  const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+  it.each([
+    ["coach", "cmd:coach"],
+    ["why", "cmd:why"],
+    ["repeat", "cmd:repeat"],
+    ["play on", "cmd:next"],
+    ["take back", "cmd:takeback"],
+    ["start listening", "cmd:mic-on"],
+    ["new game", "cmd:new-game"],
+  ])("%s is %s", (said, want) => expect(asText(resolveVoice(said, START))).toBe(want));
+  it("marks a move read through a mishearing as guessed", () => {
+    const r = resolveVoice("d one f three", START);
+    expect(r).toMatchObject({ kind: "move", guessed: true });
+    expect(resolveVoice("knight f three", START)).not.toHaveProperty("guessed");
+  });
 });

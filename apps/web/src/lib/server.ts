@@ -28,6 +28,25 @@ export interface Me {
   unlimited: boolean;
   savedGames: number;
   limit: number | null;
+  claudeKey: { last4: string } | null; // the user's Anthropic API key, if saved (never the key itself)
+}
+
+/** Saves the user's Anthropic API key on their profile (shared by web and the Android apps). */
+export async function saveClaudeKey(key: string): Promise<{ last4: string } | { error: string }> {
+  const r = await fetch(`${API_BASE}/api/claude-key`, { method: "PUT", headers: authHeaders(), body: JSON.stringify({ key }) }).catch(() => null);
+  if (!r) return { error: "cannot reach the server" };
+  return r.json();
+}
+
+export async function removeClaudeKey(): Promise<boolean> {
+  const r = await fetch(`${API_BASE}/api/claude-key`, { method: "DELETE", headers: authHeaders() }).catch(() => null);
+  return !!r?.ok;
+}
+
+/** "Report" on an AI answer (stored on the server for review). */
+export async function reportAi(kind: string, answer: string, context?: unknown, reason?: string): Promise<boolean> {
+  const r = await fetch(`${API_BASE}/api/ai-reports`, { method: "POST", headers: authHeaders(), body: JSON.stringify({ kind, answer, context, reason }) }).catch(() => null);
+  return !!r?.ok;
 }
 
 export async function me(): Promise<Me | null> {

@@ -19,7 +19,25 @@ interface Entry {
 /** Words we add to Lichess's list: fillers people say between the parts of a move. */
 const EXTRA_IGNORED = ["to", "from", "on", "at", "goes", "moves", "piece", "please"];
 
-const ENTRIES: Entry[] = [...(grammar.entries as Entry[]), ...EXTRA_IGNORED.map((w) => ({ in: w, tok: "", val: "", tags: ["ignore"] }))];
+/** OutOfBook's own commands: the AI Master coach, and hands-free control of a paused game. */
+const EXTRA_COMMANDS: [string, string][] = [
+  ["coach", "coach"],
+  ["question", "coach"],
+  ["master", "coach"],
+  ["why", "why"],
+  ["repeat", "repeat"],
+  ["say again", "repeat"],
+  ["play on", "next"],
+  ["take back", "takeback"],
+  ["start listening", "mic-on"],
+  ["new game", "new-game"],
+];
+
+const ENTRIES: Entry[] = [
+  ...EXTRA_COMMANDS.map(([w, val]) => ({ in: w, tok: "", val, tags: ["command"] })),
+  ...(grammar.entries as Entry[]),
+  ...EXTRA_IGNORED.map((w) => ({ in: w, tok: "", val: "", tags: ["ignore"] })),
+];
 
 /** Every word the recognizer may hear, for Vosk's grammar (plus "[unk]" for anything else). */
 export const VOICE_WORDS: string[] = [...new Set(ENTRIES.flatMap((e) => e.in.split(" "))), "[unk]"];
@@ -90,7 +108,11 @@ export interface VoiceMove {
 }
 
 export type VoiceResult =
-  { kind: "move"; move: VoiceMove } | { kind: "ambiguous"; options: VoiceMove[] } | { kind: "command"; command: string } | { kind: "choice"; choice: string } | { kind: "none"; reason: string };
+  | { kind: "move"; move: VoiceMove; guessed?: boolean }
+  | { kind: "ambiguous"; options: VoiceMove[] }
+  | { kind: "command"; command: string }
+  | { kind: "choice"; choice: string }
+  | { kind: "none"; reason: string };
 
 const asMove = (m: Move): VoiceMove => ({ uci: m.from + m.to + (m.promotion ?? ""), san: m.san });
 
@@ -145,7 +167,7 @@ export function resolveVoice(text: string, fen: string): VoiceResult {
   }
   if (!best) return exact;
   const moves = [...best.moves.values()];
-  return moves.length === 1 ? { kind: "move", move: moves[0] } : { kind: "ambiguous", options: moves };
+  return moves.length === 1 ? { kind: "move", move: moves[0], guessed: true } : { kind: "ambiguous", options: moves };
 }
 
 function resolveExact(text: string, fen: string): VoiceResult {

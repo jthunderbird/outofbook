@@ -16,6 +16,10 @@ import { BookChip, VERDICT_COLOR, VerdictChip } from "./bits";
 import { Board, uciArrow, type Arrow } from "./Board";
 import { gameFeel, LIVE_DEFAULTS } from "./LiveGame";
 import { Alert, Badge, Button, Card, CardHeader, Field, Input, Progress, Seg, Select, Switch } from "./ui";
+import { isCoachTrigger } from "@outofbook/core/coach";
+import { CoachPanel, useAiMaster } from "./AiMaster";
+import { useWorkout, WorkoutBar } from "./Workout";
+import { useClaudeKey } from "../lib/claudeKey";
 
 /** A switch remembered in localStorage (private mode: for this visit only). */
 function useSavedSwitch(key: string, initial: boolean, oldKey?: string) {
@@ -59,11 +63,25 @@ interface Judged {
   bestUci?: string;
   evalAfter?: PosEval;
   bestLine?: Line; // the position after the engine's best move
+  before?: PosEval; // the position before the move, MultiPV 2 (the AI Master's facts)
   usualSan?: string; // your usual move here, when you played something else
   usualAfter?: Line; // the position after your usual move
 }
 
-export function PlayBot({ model, start, depth, onReview }: { model: RepertoireModel | null; start: BotStart | null; depth: number; onReview: (g: RawGame) => void }) {
+export function PlayBot({
+  model,
+  start,
+  depth,
+  onReview,
+  summary,
+}: {
+  model: RepertoireModel | null;
+  start: BotStart | null;
+  depth: number;
+  onReview: (g: RawGame) => void;
+  /** The repertoire summary the AI Master starts each game with. */
+  summary?: () => string;
+}) {
   const lines = useMemo(() => allNamedLines(), []);
   const [color, setColor] = useState<Side | "random">(start?.color ?? "w");
   const [engine, setEngine] = useState<"stockfish" | "maia">("maia");
@@ -144,10 +162,31 @@ export function PlayBot({ model, start, depth, onReview }: { model: RepertoireMo
     setBotWhy("");
     tried.current.clear();
     retryAt.current = null;
+    ai.reset();
+    // Started from the click: browsers allow the microphone and speech only after a gesture.
+    if (workoutMode) void workoutRef.current?.start();
   };
 
   // OutOfBook's own board feel (the Lichess settings are for Lichess games only), on the Chess Legions board if chosen.
-  const [legions, setLegions] = useSavedSwitch("botLegions", false, "botArena");
+  const [legionsSaved, setLegions] = useSavedSwitch("botLegions", false, "botArena");
+  // AI mode (the AI Master coach) and Workout mode (voice) are OutOfBook board features: Legion mode is off with either.
+  const claudeKey = useClaudeKey();
+  const [aiSaved, setAi] = useSavedSwitch("botAi", false);
+  const aiMode = aiSaved && claudeKey.status === "set";
+  const [workoutMode, setWorkout] = useSavedSwitch("botWorkout", false);
+  const legions = legionsSaved && !aiMode && !workoutMode;
+  const botName = aiMode ? "AI Master" : engine === "maia" ? `Maia ${elo}` : `Stockfish ${elo}`;
+  const workoutRef = useRef<ReturnType<typeof useWorkout> | null>(null);
+  const ai = useAiMaster({
+    profile: () => ({
+      color: game?.color ?? "w",
+      botDescription: `${engine === "maia" ? `Maia at ${elo}, a human-like engine` : `Stockfish limited to ${elo}`}; opening behavior: ${BOOK_MODES.find((b) => b[0] === bookMode)?.[1] ?? bookMode}`,
+      userElo: engine === "maia" ? userElo : undefined,
+      repertoireSummary: summary?.() ?? "No games loaded.",
+      startUcis,
+    }),
+    onText: (note, done) => workoutRef.current?.coachText(note, done),
+  });
   // Sound on or off, in the setup and during a game alike; remembered for the next game.
   const [sound, setSound] = useSavedSwitch("botSound", true);
   const feel = useMemo(() => gameFeel(LIVE_DEFAULTS, null, legions), [legions]);
@@ -221,8 +260,10 @@ export function PlayBot({ model, start, depth, onReview }: { model: RepertoireMo
   // when the move was bad or left your repertoire / the chosen line.
   const lastIsMine = !!lastMine && lastMine.ply === hist.length - 1;
   const flagged = !!(bad || offLine || offUsual);
-  const paused = drill && !!game && !over && lastIsMine && lastMine!.ply > acked && (!mineJudged || flagged);
-  const stopped = paused && !!mineJudged && flagged;
+  // AI mode: the game also waits for the verdict, and stops on a mistake or a blunder while the AI Master answers.
+  const aiStop = aiMode && isCoachTrigger(mineJudged?.verdict);
+  const paused = (drill || aiMode) && !!game && !over && lastIsMine && lastMine!.ply > acked && (!mineJudged || (drill && flagged) || aiStop);
+  const stopped = paused && !!mineJudged && ((drill && flagged) || aiStop);
 
   const arrows: Arrow[] = [];
   if (stopped && lastMine) {
@@ -246,6 +287,7 @@ export function PlayBot({ model, start, depth, onReview }: { model: RepertoireMo
         game.history.push(uci);
         playMoveSound(soundNow.current, m.san);
         if (feel.vibrate) buzzMove(m.san);
+        workoutRef.current?.announce(m.san);
         setBotWhy(why);
         finishIfOver(game);
         force((x) => x + 1);
@@ -313,7 +355,7 @@ export function PlayBot({ model, start, depth, onReview }: { model: RepertoireMo
         const verdict = classify({ fenBefore, played: uci, before: b, after: a, prevFen, prevUci, legalCount: new Chess(fenBefore).moves().length });
         const bestUci = b.lines[0].pv[0];
         const usual = usualUci && u?.lines.length ? { usualSan: uciToSan(fenBefore, usualUci), usualAfter: u.lines[0] } : {};
-        setJudged((j) => ({ ...j, [ply]: { verdict, bestUci, best: uciToSan(fenBefore, bestUci), evalAfter: a, bestLine: bestUci !== uci ? b.lines[0] : undefined, ...usual } }));
+        setJudged((j) => ({ ...j, [ply]: { verdict, bestUci, best: uciToSan(fenBefore, bestUci), evalAfter: a, bestLine: bestUci !== uci ? b.lines[0] : undefined, before: b, ...usual } }));
       })
       .catch(() => setJudged((j) => ({ ...j, [ply]: {} })));
   };
@@ -363,7 +405,6 @@ export function PlayBot({ model, start, depth, onReview }: { model: RepertoireMo
     if (!game) return;
     const c = new Chess();
     const sans = game.history.map((u) => c.move(uciParams(u)).san);
-    const botName = engine === "maia" ? `Maia ${elo}` : `Stockfish ${elo}`;
     onReview({
       id: `bot:${Date.now()}`,
       site: "lichess",
@@ -378,6 +419,46 @@ export function PlayBot({ model, start, depth, onReview }: { model: RepertoireMo
       sans,
     });
   };
+
+  // AI mode: a mistake or a blunder goes to the AI Master once, while the game waits.
+  useEffect(() => {
+    if (!aiMode || !game || !stopped || !aiStop || !lastMine || !mineJudged?.before || !mineJudged.evalAfter || ai.hasAsked(lastMine.ply)) return;
+    ai.mistake(
+      {
+        history: game.history.slice(0, lastMine.ply + 1),
+        fenBefore: lastMine.fenBefore,
+        san: lastMine.san,
+        uci: lastMine.uci,
+        mover: myColor,
+        verdict: mineJudged.verdict!,
+        before: mineJudged.before,
+        after: mineJudged.evalAfter,
+        timesPlayedBefore: mineEdge?.count ?? 0,
+        opening: tracked.name ? `${tracked.name[0]} ${tracked.name[1]}` : undefined,
+      },
+      `${plyText(lastMine.ply, lastMine.san)} (${mineJudged.verdict})`,
+      lastMine.ply,
+    );
+  });
+
+  const askCoach = (q: string) => {
+    if (!game) return;
+    ai.question(q, game.history, game.chess.fen());
+  };
+
+  const workout = useWorkout(workoutMode, {
+    fen: () => (game && !over ? game.chess.fen() : null),
+    myTurn: () => !!game && !over && !thinking && game.chess.turn() === game.color && viewPly === null,
+    stopped: () => stopped,
+    aiOn: () => aiMode,
+    play: (uci) => onMove(uci),
+    takeback,
+    playOn: () => lastMine && setAcked(lastMine.ply),
+    resign: () => game && setOver(game.color === "w" ? "0-1" : "1-0"),
+    newGame,
+    ask: askCoach,
+  });
+  workoutRef.current = workout;
 
   const filteredLines = useMemo(() => {
     return searchLines(lines, lineQuery);
@@ -442,7 +523,15 @@ export function PlayBot({ model, start, depth, onReview }: { model: RepertoireMo
       window.removeEventListener("resize", measure);
     };
   }, [showEval, !!game]); // eslint-disable-line react-hooks/exhaustive-deps
-  const status = thinking ? "Bot is thinking…" : paused && !stopped ? "Checking your move…" : myTurn ? "Your move" : "";
+  const status = thinking
+    ? `${aiMode ? "AI Master" : "Bot"} is thinking…`
+    : paused && !stopped
+      ? "Checking your move…"
+      : stopped && aiMode && ai.busy
+        ? "AI Master is speaking…"
+        : myTurn
+          ? "Your move"
+          : "";
   const navBtn = "ui-btn ui-btn-secondary h-11! justify-center";
 
   return (
@@ -521,12 +610,21 @@ export function PlayBot({ model, start, depth, onReview }: { model: RepertoireMo
                     {mineEdge ? `(you have played it ${mineEdge.count}× here${lastMine.book !== "in" ? ", out of book" : ""})` : ""}. Best was <b>{mineJudged!.best}</b>.
                   </div>
                 )}
-                {offLine && (
+                {drill && offLine && (
                   <div>
                     The line continues {uciToSan(lastMine.fenBefore, lineExpected!)}; you played {lastMine.san}.
                   </div>
                 )}
-                {!offLine && offUsual && (
+                {aiStop &&
+                  (() => {
+                    const n = ai.noteFor(lastMine.ply);
+                    return (
+                      <div className="mt-1.5 max-h-40 overflow-y-auto border-t pt-1.5 leading-relaxed" style={{ borderColor: "var(--border)" }} data-testid="coach-pause">
+                        <b>AI Master:</b> {n?.text || (n?.err ? n.err : "thinking…")}
+                      </div>
+                    );
+                  })()}
+                {drill && !offLine && offUsual && (
                   <div>
                     You usually play {usual!.san} here ({usual!.count}×); you played {lastMine.san}.{mineJudged?.usualAfter ? ` ${compareWith(mineJudged, myColor, lastMine.san)}` : ""}
                   </div>
@@ -535,6 +633,11 @@ export function PlayBot({ model, start, depth, onReview }: { model: RepertoireMo
             </div>
           )}
 
+          {game && workoutMode && (
+            <div className="mt-2">
+              <WorkoutBar w={workout} />
+            </div>
+          )}
           {/* Always laid out, so the page height does not change while the bot thinks. */}
           <Progress className={thinking ? "mt-2" : "invisible mt-2"} />
           {game && (
@@ -554,13 +657,14 @@ export function PlayBot({ model, start, depth, onReview }: { model: RepertoireMo
                   </>
                 )}
                 <span className="min-w-[9rem] flex-1 truncate text-sm text-muted">
-                  vs {engine === "maia" ? `Maia ${elo}` : `Stockfish ${elo}`}
+                  vs {botName}
                   {status ? ` · ${status}` : ""}
                 </span>
                 {/* Together, so they wrap to their own line as one on a narrow screen. */}
                 <div className="flex items-center gap-3">
                   <Switch checked={sound} onChange={setSound} label="Sound" />
                   <Switch checked={showEval} onChange={setShowEval} label="Eval bar" />
+                  <Switch checked={workoutMode} onChange={setWorkout} label="Voice" />
                 </div>
               </div>
               <div className="grid grid-cols-4 gap-2">
@@ -596,7 +700,7 @@ export function PlayBot({ model, start, depth, onReview }: { model: RepertoireMo
                 </>
               ) : (
                 <>
-                  <Badge tone={tracked.exit.by === myColor ? "bad" : "warn"}>{tracked.exit.by === myColor ? "you left the book" : "bot left the book"}</Badge>
+                  <Badge tone={tracked.exit.by === myColor ? "bad" : "warn"}>{tracked.exit.by === myColor ? "you left the book" : `${aiMode ? "AI Master" : "bot"} left the book`}</Badge>
                   <span className="text-muted">with {plyText(tracked.exit.ply, tracked.exit.san)}</span>
                 </>
               )}
@@ -615,12 +719,15 @@ export function PlayBot({ model, start, depth, onReview }: { model: RepertoireMo
                   </tr>
                 </thead>
                 <tbody>
-                  {[botLast && { who: "Bot", p: botLast, node: botNode, edge: botEdge, testid: "bot-move" }, lastMine && { who: "You", p: lastMine, node: mineNode, edge: mineEdge, testid: "my-move" }]
+                  {[
+                    botLast && { who: aiMode ? "AI Master" : "Bot", p: botLast, node: botNode, edge: botEdge, testid: "bot-move" },
+                    lastMine && { who: "You", p: lastMine, node: mineNode, edge: mineEdge, testid: "my-move" },
+                  ]
                     .filter((r): r is NonNullable<typeof r> => !!r)
                     .sort((a, b) => a.p.ply - b.p.ply)
                     .map((r) => {
                       const mine = r.who === "You";
-                      const note = mine ? myNote : [botNote, botWhy && !thinking && `Bot: ${botWhy}.`].filter(Boolean).join(" ") || null;
+                      const note = mine ? myNote : [botNote, botWhy && !thinking && `${aiMode ? "AI Master" : "Bot"}: ${botWhy}.`].filter(Boolean).join(" ") || null;
                       // Your move is the one this box is about: tinted and larger.
                       const tint = mine ? { background: "color-mix(in oklab, var(--accent) 10%, transparent)" } : {};
                       return (
@@ -668,10 +775,14 @@ export function PlayBot({ model, start, depth, onReview }: { model: RepertoireMo
             )}
           </Card>
         )}
+        {game && aiMode && <CoachPanel ai={ai} onAsk={askCoach} onJump={(p) => stepTo(p)} listening={workoutMode} />}
         {playing && <TopMovesCard top={top} current={top?.fen === fenNow} myTurn={myTurn} myColor={myColor} graph={graph} />}
         {!playing && (
           <Card>
-            <CardHeader title="Play your repertoire vs a bot" sub="Maia plays like a human of a given rating; Stockfish is the engine, limited in strength." />
+            <CardHeader
+              title="Train your repertoire"
+              sub="Play a bot that copies your opponents, the book or one line. Maia plays like a human of a given rating; Stockfish is the engine, limited in strength."
+            />
             {over && (
               <Alert
                 tone="good"
@@ -771,7 +882,36 @@ export function PlayBot({ model, start, depth, onReview }: { model: RepertoireMo
                 label="Drill"
                 hint="After each move: engine verdict, your usual move and the line; a banner with take-back on mistakes or when you leave your repertoire."
               />
-              <Switch checked={legions} onChange={setLegions} label="Legion mode" hint="Chess Legions: play on a 3D board where the pieces fight it out, every piece killing its own way." />
+              <Switch
+                checked={aiSaved && claudeKey.status === "set"}
+                onChange={setAi}
+                disabled={claudeKey.status !== "set"}
+                label="AI mode: the AI Master"
+                hint={
+                  claudeKey.status === "set"
+                    ? "A grandmaster coach (Claude) stays quiet while you play well, stops the game after a mistake or a blunder to explain it, and answers your questions. The bot becomes the AI Master. About 10 cents a game on your Anthropic key."
+                    : claudeKey.status === "no-login"
+                      ? "Log in with Lichess and add your Anthropic API key in Settings to play the AI Master."
+                      : "Add your Anthropic API key in Settings to play the AI Master."
+                }
+              />
+              <Switch
+                checked={workoutMode}
+                onChange={setWorkout}
+                label="Workout mode"
+                hint="Hands-free: say your moves (knight f3, e takes d5, castle, b8 queen), hear the bot's moves, and with AI mode hear the AI Master and ask by voice (say coach). Speech runs on this device; the first start downloads 41 MB on the web."
+              />
+              <Switch
+                checked={legions}
+                onChange={setLegions}
+                disabled={aiMode || workoutMode}
+                label="Legion mode"
+                hint={
+                  aiMode || workoutMode
+                    ? "Not with AI mode or Workout mode, which use the OutOfBook board."
+                    : "Chess Legions: play on a 3D board where the pieces fight it out, every piece killing its own way."
+                }
+              />
               <Switch checked={sound} onChange={setSound} label="Sound" />
               <Switch checked={showEval} onChange={setShowEval} label="Show eval bar during the game" />
               <Button variant="primary" size="lg" onClick={newGame}>

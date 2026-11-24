@@ -13,6 +13,19 @@ mistakes you repeat, and the strong moves nobody has named yet. You can
 practice your lines against Maia or Stockfish, and play real Lichess games
 from the same board, with no engine help during play.
 
+Train adds two options to bot games:
+
+- **AI mode: the AI Master.** Claude (Opus 5.5) acts as a grandmaster coach.
+  It stays quiet while you play well. After a mistake or a blunder it stops the
+  game to explain what went wrong and what to do instead, and it answers your
+  questions or challenges at any time. It knows your repertoire and the game so
+  far. It uses your own Anthropic API key, saved encrypted on your profile;
+  a coached game costs about 10 cents.
+- **Workout mode.** Hands-free play by voice: say your moves in the usual ways
+  ("knight f3", "e takes d5", "castle long", "b8 queen") and hear the bot's
+  replies and the AI Master's comments. Speech is recognized on the device with
+  Vosk and Lichess's voice-move grammar.
+
 ## Run (development)
 
 ```sh
@@ -60,14 +73,20 @@ npm run e2e          # Playwright, against the dev stack (see below)
 
 The tests run against the dev stack. They need three things:
 
-- **The API with the test login on:** run
-  `DEV_AUTH=1 HOST_UID=$(id -u) HOST_GID=$(id -g) docker compose up -d api`.
-  Switch it back off afterwards.
+- **The API with the test login and the fake Claude on:** run
+  `DEV_AUTH=1 CLAUDE_FAKE=1 HOST_UID=$(id -u) HOST_GID=$(id -g) docker compose up -d api`.
+  Switch both back off afterwards. The fake Claude streams a canned answer, so
+  the tests never spend Anthropic API credits.
 - **Real games for the analysis and storage tests:**
   `packages/core/test/fixtures/local/games300.json`, a JSON array of 300
   imported games. It is kept out of git, and those tests skip without it.
 - **A browser, on hosts where Playwright cannot install one** (such as
   Ubuntu 20.04): point `E2E_CHROMIUM` at an existing Chromium.
+- **Optional, for the Workout mode test:** `E2E_VOICE_WAV`, a 16 kHz mono WAV
+  played as the microphone: 8 s of silence, then "e four", "knight f three" and
+  "take back", 9 s apart. espeak-ng and sox make one:
+  `espeak-ng -w a.wav "e four"` for each phrase, then `sox` to resample and join
+  them. The test skips without it.
 
 The tests cover these areas:
 
@@ -77,6 +96,9 @@ The tests cover these areas:
 - the server-backed storage: a new device gets the model from the server, and
   a refresh uses the browser copy;
 - play against Stockfish and Maia;
+- the AI Master: the API key on the profile, a blunder pausing the game for the
+  coach, questions and reports (with the fake Claude);
+- Workout mode: spoken moves and commands (with `E2E_VOICE_WAV`);
 - the live-game demo (opponent leaves and the win is claimed; the side
   switch), on desktop and phone sizes.
 
@@ -85,6 +107,7 @@ The tests cover these areas:
 ```sh
 echo "POSTGRES_PASSWORD=$(openssl rand -hex 16)" > .env
 echo "UNLIMITED_USERS=alice,bob" >> .env   # Lichess ids with no saved-games limit
+echo "CLAUDE_KEY_SECRET=$(openssl rand -hex 32)" >> .env   # encrypts users' API keys; never change it
 docker compose -f docker-compose.prod.yml up -d --build
 ```
 
@@ -106,7 +129,7 @@ Two builds of the same app, being compared before one goes to Google Play:
 | Updates    | Every site deploy                                                                                                                        | A new release                                                                           |
 | Engines    | Lite and full Stockfish, Maia with threads                                                                                               | Lite Stockfish, Maia on one thread (the WebView is not cross-origin isolated)           |
 
-Neither includes Claude. Both talk to the public server for accounts and saved games.
+Both talk to the public server for accounts, saved games and Claude (the AI Master, through the API with the key saved on the user's profile). The Capacitor app bundles the 41 MB speech model for Workout mode.
 
 Builds need JDK 21 and the Android SDK (API 36). Release signing reads
 `~/.outofbook-android/keystore.properties` (`storeFile`, `storePassword`,
@@ -131,6 +154,10 @@ installs). The privacy policy is at `/privacy.html` and account deletion at
   GPL-3.0.
 - The move-verdict logic follows Chesskit (AGPL-3.0).
 - onnxruntime-web: MIT.
+- Workout mode: Vosk in the browser (`@lichess-org/vosk-browser`) and the
+  `vosk-model-small-en-us-0.15` model, Apache-2.0; the voice-move grammar is
+  Lichess's (`packages/core/src/data/voice-move-en.json`, AGPL-3.0);
+  `@capacitor-community/text-to-speech`, MIT.
 - Opening names: CC0.
 - Lichess's sounds are streamed from Lichess at play time, not shipped. Its
   standard set is not freely licensed.

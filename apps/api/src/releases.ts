@@ -25,7 +25,8 @@ const APPS: Record<string, { name: string; about: string }> = {
   },
   adventurerealms: {
     name: "Adventure Realms (fan prototype)",
-    about: "A private prototype of the Adventure Realms deck-building board game by Pete Jank, built for his review: the base game against bots on a pixel-art HD-2D table. Not for release. Works offline.",
+    about:
+      "A private prototype of the Adventure Realms deck-building board game by Pete Jank, built for his review: the base game against bots on a pixel-art HD-2D table. Not for release. Works offline.",
   },
 };
 

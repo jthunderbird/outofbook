@@ -42,6 +42,10 @@ services:
       # Test-only header login (X-Dev-User) for e2e tests. Never enable outside a trusted LAN;
       # the API ignores it when NODE_ENV=production.
       DEV_AUTH: ${DEV_AUTH:-0}
+      # Encrypts users' Anthropic API keys at rest (dev value; production sets its own in .env).
+      CLAUDE_KEY_SECRET: ${CLAUDE_KEY_SECRET:-dev-only-not-secret}
+      # CLAUDE_FAKE=1: a canned AI Master that spends no API credits (e2e tests).
+      CLAUDE_FAKE: ${CLAUDE_FAKE:-0}
     depends_on:
       deps: { condition: service_completed_successfully }
       db: { condition: service_healthy }
