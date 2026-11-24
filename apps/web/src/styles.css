@@ -406,14 +406,29 @@ body {
   .ui-dialog {
     position: fixed;
     z-index: 51;
+    /* In the Android app the WebView runs edge to edge: Capacitor gives the system
+       bars' sizes as --safe-area-inset-*, and the dialog stays clear of them (on a
+       Fold the bottom of a long dialog sat under the navigation bar). */
+    --inset-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+    --inset-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
     left: 50%;
-    top: 50%;
+    top: calc(50% + (var(--inset-top) - var(--inset-bottom)) / 2);
     transform: translate(-50%, -50%);
-    max-height: calc(100dvh - 2rem);
-    overflow: auto;
+    max-height: calc(100vh - 2rem - var(--inset-top) - var(--inset-bottom));
+    max-height: calc(100dvh - 2rem - var(--inset-top) - var(--inset-bottom));
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
     width: calc(100vw - 2rem);
     background: var(--surface);
     --card-bg: var(--surface);
+  }
+  .ui-dialog-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
   }
   .ui-kbd {
     font-family: var(--font-num);

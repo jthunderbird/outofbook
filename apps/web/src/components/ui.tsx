@@ -166,7 +166,9 @@ export function Dialog({ open, onClose, title, children, width = 640, footer }: 
               <X size={16} />
             </D.Close>
           </div>
-          <div className="p-5">{children}</div>
+          {/* The body scrolls, not the dialog: Radix's scroll lock let touch swipes
+              through only to an inner scroller (a long Settings on a Fold could not scroll). */}
+          <div className="ui-dialog-body p-5">{children}</div>
           {footer && (
             <div className="flex justify-end gap-2 border-t px-5 py-3" style={{ borderColor: "var(--border)" }}>
               {footer}
