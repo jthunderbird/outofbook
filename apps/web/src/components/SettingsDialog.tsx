@@ -97,6 +97,12 @@ export function SettingsDialog({ open, value, onClose }: { open: boolean; value:
           </section>
         )}
         <AccountSection />
+        {import.meta.env.VITE_VOICE_TEST === "1" && (
+          // AI Master PoC 3: test builds only (VITE_VOICE_TEST=1).
+          <a className="text-sm underline" href="voice-test.html">
+            Voice test (PoC)
+          </a>
+        )}
       </div>
     </Dialog>
   );

@@ -28,6 +28,8 @@ export interface AppOptions {
   /** Origins of other apps allowed to call the API: the bundled Android app runs at https://localhost. */
   corsOrigins?: string[];
   logger?: boolean;
+  /** Dev stack only: PoC pages post their results here and they go to the log. */
+  pocLog?: boolean;
 }
 
 const lichessAccount = async (authorization: string) => {
@@ -79,6 +81,13 @@ export async function buildApp(o: AppOptions): Promise<FastifyInstance> {
   }
 
   app.get("/api/health", async () => ({ ok: true }));
+
+  // The voice test page (PoC) sends each run here, so results are read from the dev log.
+  if (o.pocLog)
+    app.post("/api/poc/log", async (req) => {
+      app.log.info({ poc: req.body }, "poc result");
+      return { ok: true };
+    });
 
   app.get("/api/me", async (req, reply) => {
     const u = await userOf(req);

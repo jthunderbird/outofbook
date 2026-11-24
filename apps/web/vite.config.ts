@@ -21,6 +21,10 @@ export default defineConfig({
   },
   // Old Android WebViews run the bundled app (a OnePlus 8 Pro on Android 11 had Chrome 90; stock
   // Android 11 ships 83): newer syntax is compiled down for them.
-  build: { target: ["chrome80", "edge88", "firefox78", "safari14"] },
+  build: {
+    target: ["chrome80", "edge88", "firefox78", "safari14"],
+    // AI Master PoC 3: the voice test page goes into test builds only.
+    ...(process.env.VITE_VOICE_TEST === "1" ? { rollupOptions: { input: { main: "index.html", voice: "voice-test.html" } } } : {}),
+  },
   worker: { format: "es" },
 });

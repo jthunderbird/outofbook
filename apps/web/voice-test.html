@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>OutOfBook voice test (PoC)</title>
+    <style>
+      body {
+        font:
+          15px/1.45 system-ui,
+          sans-serif;
+        background: #0d1117;
+        color: #e6edf3;
+        margin: 0;
+        padding: 16px;
+        max-width: 760px;
+      }
+      h1 {
+        font-size: 1.2rem;
+        margin: 0 0 4px;
+      }
+      h2 {
+        font-size: 1rem;
+        margin: 22px 0 6px;
+        color: #9da7b3;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+      }
+      td {
+        padding: 3px 6px;
+        border-bottom: 1px solid #21262d;
+        vertical-align: top;
+      }
+      td:first-child {
+        color: #9da7b3;
+        width: 45%;
+      }
+      button {
+        font: inherit;
+        background: #238636;
+        color: #fff;
+        border: 0;
+        border-radius: 6px;
+        padding: 8px 14px;
+        margin: 4px 6px 4px 0;
+      }
+      button.alt {
+        background: #30363d;
+      }
+      button:disabled {
+        opacity: 0.45;
+      }
+      .ok {
+        color: #3fb950;
+      }
+      .bad {
+        color: #f85149;
+      }
+      .warn {
+        color: #d29922;
+      }
+      .muted {
+        color: #9da7b3;
+      }
+      #prompt {
+        font-size: 1.6rem;
+        font-weight: 600;
+        margin: 8px 0;
+      }
+      #heard {
+        font-family: ui-monospace, monospace;
+        min-height: 1.5em;
+      }
+      pre {
+        white-space: pre-wrap;
+        background: #161b22;
+        padding: 8px;
+        border-radius: 6px;
+        font-size: 0.8rem;
+      }
+      .board {
+        font-size: 22px;
+        line-height: 1.05;
+        font-family: "DejaVu Sans", sans-serif;
+        letter-spacing: 2px;
+      }
+      progress {
+        width: 100%;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Voice test (AI Master PoC 3)</h1>
+    <div class="muted">Checks what this browser or app can do for Workout mode. Results go to the dev log when you press Send.</div>
+
+    <h2>1. What this device supports</h2>
+    <table id="caps"></table>
+
+    <h2>2. Speaking (speechSynthesis)</h2>
+    <button id="speak">Say a bot move and a coach line</button>
+    <div id="speakOut" class="muted"></div>
+
+    <h2>3. Spoken moves (Vosk, offline, Lichess grammar)</h2>
+    <button id="load">Load Vosk (41 MB once)</button>
+    <progress id="prog" max="100" value="0" hidden></progress>
+    <div id="loadOut" class="muted"></div>
+    <div id="test" hidden>
+      <div class="muted">Hands-free: after each result the next prompt starts by itself. Say the phrase shown, in your normal voice.</div>
+      <div id="count" class="muted"></div>
+      <div id="board" class="board"></div>
+      <div>Say: <span id="prompt"></span></div>
+      <div>Heard: <span id="heard"></span></div>
+      <div id="verdict"></div>
+      <button id="start">Start hands-free run</button>
+      <button id="skip" class="alt">Skip</button>
+      <button id="stop" class="alt">Stop</button>
+      <button id="speakEach" class="alt">Also test self-hearing: ON</button>
+    </div>
+
+    <h2>4. Free-form speech (browser SpeechRecognition, for questions to the coach)</h2>
+    <button id="free">Listen once</button>
+    <div id="freeOut" class="muted"></div>
+
+    <h2>5. Results</h2>
+    <button id="send">Send results to the dev log</button>
+    <span id="sendOut" class="muted"></span>
+    <pre id="log"></pre>
+
+    <script type="module" src="/src/voiceTest.ts"></script>
+  </body>
+</html>

@@ -4,7 +4,9 @@
 // right hash are skipped. Run: npm run assets
 //
 // Licences: Stockfish.js (GPL-3.0), onnxruntime-web (MIT), Maia 3 model and
-// worker from CSSLab/maia-platform-frontend (GPL-3.0).
+// worker from CSSLab/maia-platform-frontend (GPL-3.0), Vosk in the browser
+// (@lichess-org/vosk-browser, Apache-2.0) and Vosk's small English model
+// (vosk-model-small-en-us-0.15, Apache-2.0), as Lichess serves it.
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -14,6 +16,7 @@ import { fileURLToPath } from "node:url";
 
 const PUBLIC = join(dirname(fileURLToPath(import.meta.url)), "../apps/web/public");
 const MAIA = "https://raw.githubusercontent.com/CSSLab/maia-platform-frontend";
+const LIFAT = "https://raw.githubusercontent.com/lichess-org/lifat/445b5cafda38995d330fe8978c620db314c9a7ef";
 
 /** Each file comes from a direct URL, or from a file inside an npm tarball. */
 const ASSETS = [
@@ -55,6 +58,12 @@ const ASSETS = [
     url: `${MAIA}/31fd9fb3515293b68f5717b4f564578faada2461/LICENSE`,
     sha256: "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
   },
+  // Workout mode: speech recognition in the page, as Lichess's voice moves (41 MB model).
+  { to: "vosk/vosk.wasm.js", npm: "@lichess-org/vosk-browser@0.0.3", file: "dist/vosk.wasm.js", sha256: "aed4ff5ffd57d5c8ecf46104abbaf878e17df015723b14bd5c75832ae0b64a19" },
+  { to: "vosk/vosk.worker.js", npm: "@lichess-org/vosk-browser@0.0.3", file: "dist/vosk.worker.js", sha256: "24c215a4e2ab2288541596f43c8fd789b4c23c9a1ebe8e09e16da871176a82eb" },
+  { to: "vosk/vosk.wasm", npm: "@lichess-org/vosk-browser@0.0.3", file: "dist/vosk.wasm", sha256: "e2a33196eacd6cd7d863392f877b9360664d7614ce97cddf9de5b5e637e2ccf9" },
+  // .tgz, not .tar.gz: Android packaging un-gzips assets named *.gz (the URL would 404 in the app).
+  { to: "vosk/model-en-us-0.15.tgz", url: `${LIFAT}/vosk/model-en-us-0.15.tar.gz`, sha256: "f0b24bb92a48ca575b6a96500d6b543f0f079c573dfe85bbe16001fc0404e1d8" },
 ];
 
 const sha = (buf) => createHash("sha256").update(buf).digest("hex");
@@ -68,9 +77,10 @@ async function download(url) {
 const tarballs = new Map(); // npm spec -> extracted package dir
 async function fromNpm(spec, file) {
   if (!tarballs.has(spec)) {
-    const [name, version] = spec.split("@");
+    const at = spec.lastIndexOf("@"); // scoped names start with @ too
+    const [name, version] = [spec.slice(0, at), spec.slice(at + 1)];
     const dir = mkdtempSync(join(tmpdir(), "oob-assets-"));
-    writeFileSync(join(dir, "p.tgz"), await download(`https://registry.npmjs.org/${name}/-/${name}-${version}.tgz`));
+    writeFileSync(join(dir, "p.tgz"), await download(`https://registry.npmjs.org/${name}/-/${name.split("/").pop()}-${version}.tgz`));
     execFileSync("tar", ["xzf", "p.tgz"], { cwd: dir });
     tarballs.set(spec, join(dir, "package"));
   }

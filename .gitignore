@@ -13,6 +13,7 @@ packages/core/src/data/book.json
 apps/web/public/engines/
 apps/web/public/ort/
 apps/web/public/maia3/
+apps/web/public/vosk/
 
 # Playwright
 test-results/

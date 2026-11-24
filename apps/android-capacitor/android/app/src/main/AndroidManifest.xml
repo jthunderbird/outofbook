@@ -48,4 +48,7 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- navigator.vibrate in the WebView (the buzz on the opponent's move) needs it. -->
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Workout mode: spoken moves (speech recognition runs in the app, offline). -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
 </manifest>
