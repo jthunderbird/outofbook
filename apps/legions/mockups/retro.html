@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Retro Thornwood</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        background: #0e0b1a;
+        color: #ece6ff;
+        font:
+          15px/1.45 system-ui,
+          sans-serif;
+      }
+      main {
+        max-width: 1040px;
+        margin: 0 auto;
+        padding: 16px;
+      }
+      h1 {
+        margin: 4px 0;
+        font-size: 22px;
+      }
+      p.lead {
+        margin: 0 0 18px;
+        color: #b8add8;
+      }
+      section {
+        margin: 0 0 26px;
+      }
+      section h2 {
+        margin: 0 0 2px;
+        font-size: 17px;
+      }
+      section p {
+        margin: 0 0 8px;
+        color: #b8add8;
+        font-size: 13px;
+      }
+      .wrap {
+        position: relative;
+        border-radius: 10px;
+        overflow: hidden;
+        border: 1px solid #3a3260;
+        background: #000;
+      }
+      canvas {
+        display: block;
+        width: 100%;
+        height: auto;
+      }
+      canvas.px {
+        image-rendering: pixelated;
+      }
+      .rows {
+        position: absolute;
+        left: 0;
+        top: 0;
+        bottom: 0;
+        width: 100%;
+        pointer-events: none;
+      }
+      .tag {
+        position: absolute;
+        left: 8px;
+        padding: 2px 8px;
+        border-radius: 6px;
+        background: rgb(10 8 24 / 0.7);
+        font-size: 12px;
+        color: #f4efe2;
+      }
+      .bar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        align-items: center;
+        margin: 0 0 10px;
+      }
+      .bar button {
+        padding: 6px 12px;
+        border-radius: 8px;
+        border: 1px solid #3a3260;
+        background: #1a1534;
+        color: #ece6ff;
+        font: inherit;
+        cursor: pointer;
+      }
+      .bar button.on {
+        background: #4b3a9a;
+        border-color: #8a7ae8;
+      }
+      .bar .label {
+        margin-left: 10px;
+        color: #f4efe2;
+        font-weight: 600;
+      }
+      .stages {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
+        gap: 10px;
+      }
+      .cell {
+        position: relative;
+        border-radius: 10px;
+        overflow: hidden;
+        border: 1px solid #3a3260;
+        background: #000;
+        text-align: center;
+      }
+      .cell canvas {
+        margin: 0 auto;
+      }
+      .realhost {
+        width: 100%;
+        height: 440px;
+        position: relative;
+      }
+      .cell .tag {
+        position: absolute;
+        left: 8px;
+        top: 8px;
+      }
+      .legend {
+        margin: 6px 0 0;
+        font-size: 12px;
+        color: #8f84b3;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Retro eras: the Thornwood</h1>
+      <p class="lead">
+        The Elder Oak, Dryad, Thornpriest, Great Stag, Treant and Thornling in every console era, all in code (no models, no imported art). Armies in file for each era, then every piece's move and
+        take side by side in all five eras, with buttons for each animation on its own. The game's own figures are the reference. The Stormcourt is one click away below, and the sprite sheets show
+        every frame.
+      </p>
+      <div id="eras"></div>
+    </main>
+    <script type="module" src="./retro/main.ts"></script>
+  </body>
+</html>

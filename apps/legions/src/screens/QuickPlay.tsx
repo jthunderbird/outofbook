@@ -2,12 +2,14 @@
 // tribe you face, the stage (court) to fight on, your side and Maia's strength.
 // Your tribe and stage are remembered as your equipped ones; tribes and courts
 // not yet won are shown locked.
+import { EraPicker } from "../components/EraPicker";
 import { useState } from "react";
 import type { Side } from "@outofbook/legions/figures";
 import { COURTS } from "@outofbook/legions/courts";
 import { TRIBES } from "@outofbook/legions/tribes";
 import type { Screen } from "../App";
 import { owns, update, useProfile } from "../profile";
+import { Wallet } from "../components/Wallet";
 import { ArrowLeft, Lock, Swords } from "lucide-react";
 
 export function QuickPlay({ go }: { go: (s: Screen) => void }) {
@@ -29,6 +31,8 @@ export function QuickPlay({ go }: { go: (s: Screen) => void }) {
           <ArrowLeft size={22} />
         </button>
         <h2>Quick play</h2>
+        <div className="spacer" />
+        <Wallet />
       </div>
       <div className="panel" style={{ width: "min(620px, 100%)", margin: "0 auto", display: "flex", flexDirection: "column", gap: 18 }}>
         <div>
@@ -74,9 +78,9 @@ export function QuickPlay({ go }: { go: (s: Screen) => void }) {
         </div>
         <div className="toggle">
           <span>
-            Retro mode
+            Retro mode (other tribes)
             <div className="muted" style={{ fontSize: 13, maxWidth: 360 }}>
-              {owns(p, "mode:retro") ? "Every battle drawn as a 16-bit game would, 3D tribes included." : "Beat the puzzle challenges to unlock."}
+              {owns(p, "mode:retro") ? "The tribes drawn as a 16-bit game would, 3D ones included." : "Finish the puzzle trek to unlock."}
             </div>
           </span>
           {owns(p, "mode:retro") ? (
@@ -85,6 +89,7 @@ export function QuickPlay({ go }: { go: (s: Screen) => void }) {
             <Lock size={18} aria-label="Locked" />
           )}
         </div>
+        <EraPicker />
         <div>
           <div style={{ marginBottom: 8 }}>You play</div>
           <div className="seg">

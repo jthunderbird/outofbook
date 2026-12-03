@@ -7,11 +7,14 @@ import { Chess, type Move, type Square } from "chess.js";
 import {
   ACESFilmicToneMapping,
   AdditiveBlending,
+  Box3,
   CanvasTexture,
+  Color,
   CircleGeometry,
   DirectionalLight,
   Group,
   HemisphereLight,
+  Line,
   Mesh,
   MeshBasicMaterial,
   PCFSoftShadowMap,
@@ -20,13 +23,16 @@ import {
   PlaneGeometry,
   PMREMGenerator,
   PointLight,
+  Points,
   Raycaster,
   RingGeometry,
   Scene,
   SRGBColorSpace,
+  Sprite,
   Vector2,
   Vector3,
   WebGLRenderer,
+  WebGLRenderTarget,
   type Object3D,
 } from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
@@ -34,7 +40,6 @@ import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
-import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { Clock, FIRE_TIME, Particles, SPEED } from "./fx";
 import { court, courtBackground, type CourtSet } from "./courts";
@@ -44,6 +49,9 @@ import { type Fig, type Role, type Side } from "./figures";
 import { stormcourt } from "./stormcourt";
 import type { Stage, Tribe } from "./tribe";
 import { LegionsSound } from "./sound";
+import { dressFigure, type Look } from "./looks";
+import { FIGURE_LAYER, SkinPass } from "./modes";
+import { retroFor, type RetroEra } from "./retro/tribeRetro";
 
 const FILES = "abcdefgh";
 const boardOf = (fen: string) => fen.split(" ")[0];
@@ -55,6 +63,9 @@ export interface SceneInput {
 
 /** For a board drawn by its court's picture: writes depth, no color. */
 const DEPTH_ONLY = new MeshBasicMaterial({ colorWrite: false });
+
+/** Courts whose preload has finished. */
+const PRELOADED = new Set<string>();
 
 export class LegionsScene {
   private renderer: WebGLRenderer;
@@ -133,6 +144,8 @@ export class LegionsScene {
       get fx() {
         return self.fx;
       },
+      figures: () => [...self.figs.values()],
+      portrait: (f) => self.portrait(f),
       get shake() {
         return self.shake;
       },
@@ -174,7 +187,7 @@ export class LegionsScene {
     this.scene.add(this.labels, this.marks);
 
     this.controls = new OrbitControls(this.camera, r.domElement);
-    Object.assign(this.controls, { enablePan: false, enableDamping: true, minDistance: 9, maxDistance: 20, minPolarAngle: 0.15, maxPolarAngle: 1.25 });
+    Object.assign(this.controls, { enablePan: false, enableDamping: true, minDistance: 6, maxDistance: 20, minPolarAngle: 0.15, maxPolarAngle: 1.25 });
     this.setOrientation("w");
 
     r.domElement.addEventListener("pointerdown", this.onDown);
@@ -225,6 +238,7 @@ export class LegionsScene {
       this.shake -= frame;
       this.camera.position.add(new Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(0.12));
     }
+    this.skinPass?.tick(frame);
     if (this.composer) this.composer.render();
     else this.renderer.render(this.scene, this.camera);
     this.camera.position.copy(cam);
@@ -248,13 +262,71 @@ export class LegionsScene {
     this.renderer.domElement.remove();
   }
 
-  /** The camera's place: the court's own view if it has one (fixed or just a start), else the usual one. */
+  /**
+   * A menu's still camera (a campaign page's hero shot): fixed where it is put,
+   * whatever the court; null gives the game's camera back.
+   */
+  private oriented = false;
+
+  setShowcase(v: { pos: [number, number, number]; target: [number, number, number]; fov: number } | null) {
+    this.show = v;
+    this.applyView();
+  }
+  private show: { pos: [number, number, number]; target: [number, number, number]; fov: number } | null = null;
+
+  /** A figure off the board (a menu's hero), lit, animated and updated with the rest; removed with removeFigure. */
+  addFigure(f: Fig) {
+    f.root.traverse((o) => o.layers.enable(FIGURE_LAYER));
+    this.scene.add(f.root);
+    this.live.add(f);
+  }
+  removeFigure(f: Fig) {
+    f.root.removeFromParent();
+    this.live.delete(f);
+  }
+
+  /** A menu's hero: a figure off the board acting out its tribe's showcase; the returned function takes it away. */
+  showHero(f: Fig) {
+    this.addFigure(f);
+    const stop = this.tribes[f.side].hero?.(this.stage, f);
+    return () => {
+      stop?.();
+      this.removeFigure(f);
+    };
+  }
+
+  /** Anything else for a menu's shot (its own lights): added to and removed from the scene. */
+  addObject(o: Object3D) {
+    this.scene.add(o);
+  }
+
+  /** The camera's place: a menu's showcase, else the court's own view if it has one (fixed or just a start), else the usual one. */
   private applyView() {
+    if (this.show) {
+      this.controls.enabled = false;
+      // The orbit's limits would pull a menu's camera back into the game's range.
+      Object.assign(this.controls, { minDistance: 0.5, maxDistance: 400, minPolarAngle: 0, maxPolarAngle: Math.PI });
+      this.limitTurn();
+      this.camera.fov = this.show.fov;
+      this.camera.near = 0.1;
+      this.camera.far = 220;
+      this.camera.updateProjectionMatrix();
+      lean.tilt = 0.3;
+      lean.size = 1;
+      this.camera.position.set(...this.show.pos);
+      this.controls.target.set(...this.show.target);
+      this.camera.lookAt(this.controls.target);
+      // A menu's shot shows no file and rank letters.
+      this.labels.visible = false;
+      return;
+    }
     const s = this.orientation === "w" ? 1 : -1;
     const v = this.court?.view;
     this.controls.enabled = !v?.fixed;
+    Object.assign(this.controls, { minPolarAngle: 0.15, maxPolarAngle: 1.25 });
+    this.limitTurn();
     // A fixed view sits far off, with a narrow lens, beyond the orbit's usual range.
-    this.controls.minDistance = v?.fixed ? 1 : 9;
+    this.controls.minDistance = v?.fixed ? 1 : 6;
     this.controls.maxDistance = v?.fixed ? 400 : 20;
     this.camera.fov = v?.fov ?? 36;
     // A fixed view stands far off; its depth range moves with it.
@@ -276,10 +348,26 @@ export class LegionsScene {
     }
   }
 
+  /** A court with a front lets the camera turn only so far from the player's side. */
+  private limitTurn() {
+    const t = this.show ? undefined : this.court?.turn;
+    const mid = this.orientation === "w" ? 0 : Math.PI;
+    this.controls.minAzimuthAngle = t === undefined ? -Infinity : mid - t;
+    this.controls.maxAzimuthAngle = t === undefined ? Infinity : mid + t;
+  }
+
   setOrientation(o: Side) {
+    // Turning to the other side keeps the player's own view (their zoom and angle), swung round to the other edge; only the first time, a menu's shot or a fixed view puts the camera in place.
+    const turn = this.oriented && o !== this.orientation && !this.show && !this.court?.view?.fixed;
+    this.oriented = true;
     this.orientation = o;
     const s = o === "w" ? 1 : -1;
-    this.applyView();
+    this.court?.orient?.(s);
+    if (turn) {
+      for (const v of [this.camera.position, this.controls.target]) v.set(-v.x, v.y, -v.z);
+      this.camera.lookAt(this.controls.target);
+      this.limitTurn();
+    } else this.applyView();
     this.sun.position.set(4 * s, 12, 6 * s);
     this.controls.update();
     this.drawLabels();
@@ -287,6 +375,24 @@ export class LegionsScene {
 
   /** Each side's tribe; the figures on the board are rebuilt in the new tribes. */
   setTribes(t: Record<Side, Tribe>) {
+    this.picked = t;
+    this.dress();
+  }
+
+  /** A console era for the tribes that have one (the Stormcourt's retro skins), or null. */
+  setEra(era: RetroEra | null) {
+    if (era === this.era) return;
+    this.era = era;
+    this.dress();
+  }
+  private era: RetroEra | null = null;
+  private picked: Record<Side, Tribe> | null = null;
+
+  /** Puts each side's picked tribe in the era's skin where it has one; the figures are rebuilt if that changed anything. */
+  private dress() {
+    if (!this.picked) return;
+    const skin = (t: Tribe) => (this.era && retroFor(t.id, this.era)) || t;
+    const t = { w: skin(this.picked.w), b: skin(this.picked.b) };
     if (t.w === this.tribes.w && t.b === this.tribes.b) return;
     this.tribes = t;
     this.loadTribes();
@@ -318,6 +424,18 @@ export class LegionsScene {
   setCourt(id: string) {
     if (id === this.courtId && !this.courtAfter) return;
     this.courtId = id;
+    // A court with baked pieces waits for them; the old court stays until they are in.
+    const pre = court(id).preload;
+    if (pre && !PRELOADED.has(id)) {
+      void pre().then(() => {
+        PRELOADED.add(id);
+        if (this.courtId === id) {
+          this.courtAfter = true;
+          this.setCourt(id);
+        }
+      });
+      return;
+    }
     if (this.busy) {
       this.courtAfter = true;
       return;
@@ -331,10 +449,11 @@ export class LegionsScene {
     this.scene.background = courtBackground(id);
     const c = court(id);
     if (c.dress) this.court = c.dress(this.scene, this.board);
+    this.court?.orient?.(this.orientation === "w" ? 1 : -1);
     this.court?.resize?.(this.host.clientWidth || 1, this.host.clientHeight || 1);
     this.applyView();
     // A bare court is drawn over a picture the page supplies: no board, no labels, a clear background.
-    this.labels.visible = !this.court?.bare;
+    this.labels.visible = !this.court?.bare && !this.show;
     if (this.court?.bare)
       // Depth only: the board still hides what goes beneath it (a tunnel, a pit), but the court's picture shows.
       this.board.group.traverse((o) => {
@@ -354,43 +473,41 @@ export class LegionsScene {
   }
 
   /**
-   * The pixel look for any tribe: the picture drawn at 288 pixels tall and scaled
-   * up without smoothing, its colors cut to a 16-bit-style palette. A way to see
-   * 3D figures as a 2D game would.
+   * Retro: the figures drawn at 288 pixels tall and scaled up without
+   * smoothing, their colors cut to a 16-bit-style palette (the board as it is).
+   * A way to see 3D figures as a 2D game would.
    */
   setPixel(on: boolean) {
     if (on === this.pixel) return;
     this.pixel = on;
-    this.renderer.domElement.style.imageRendering = on ? "pixelated" : "";
     this.post();
     this.resize();
   }
   private glow = false;
   private pixel = false;
 
-  /** The effects pipeline: bloom for glow, a color cut for the pixel look; none (plain rendering) when neither. */
+  /** A side's look (a finish and a color from the Collection); the figures are rebuilt in it. */
+  setLooks(looks: Partial<Record<Side, Look>>) {
+    if (JSON.stringify(looks) === JSON.stringify(this.looks)) return;
+    this.looks = looks;
+    this.rebuild();
+  }
+  private looks: Partial<Record<Side, Look>> = {};
+
+  private skinPass: SkinPass | null = null;
+
+  /** The effects pipeline: a skin on the figures (Retro), bloom for glow; none (plain rendering) when neither. */
   private post() {
     this.composer?.dispose();
+    this.skinPass?.dispose();
     this.composer = null;
-    if (!this.glow && !this.pixel) return;
+    this.skinPass = null;
+    const skin = this.pixel ? "retro" : null;
+    if (!this.glow && !skin) return;
     const c = (this.composer = new EffectComposer(this.renderer));
-    c.addPass(new RenderPass(this.scene, this.camera));
+    c.addPass(skin ? (this.skinPass = new SkinPass(this.scene, this.camera, () => this.live, skin)) : new RenderPass(this.scene, this.camera));
     if (this.glow) c.addPass(new UnrealBloomPass(new Vector2(256, 256), 0.5, 0.35, 1.5));
     c.addPass(new OutputPass());
-    if (this.pixel)
-      c.addPass(
-        new ShaderPass({
-          uniforms: { tDiffuse: { value: null } },
-          vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }",
-          // Five bits a channel with a light ordered dither, as a 16-bit display would show it.
-          fragmentShader: `uniform sampler2D tDiffuse; varying vec2 vUv;
-            void main(){
-              vec4 c = texture2D(tDiffuse, vUv);
-              float d = (fract(dot(floor(gl_FragCoord.xy), vec2(0.5, 0.25))) - 0.375) / 32.0;
-              gl_FragColor = vec4(floor((c.rgb + d) * 31.0 + 0.5) / 31.0, c.a);
-            }`,
-        }),
-      );
     this.resize();
   }
 
@@ -431,8 +548,7 @@ export class LegionsScene {
     const w = this.host.clientWidth;
     const h = this.host.clientHeight;
     if (!w || !h) return;
-    // The pixel look draws 288 pixels tall, whatever the screen.
-    this.renderer.setPixelRatio(this.pixel ? Math.min(1, 288 / h) : Math.min(window.devicePixelRatio, 2));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.setSize(w, h, false);
     this.composer?.setPixelRatio(this.renderer.getPixelRatio());
     this.composer?.setSize(w, h);
@@ -646,7 +762,12 @@ export class LegionsScene {
     try {
       c = new Chess(fen);
     } catch {
-      return;
+      // A display that is no game (one army alone, for a menu): place what is there.
+      try {
+        c = new Chess(fen, { skipValidation: true });
+      } catch {
+        return;
+      }
     }
     const want = new Map<string, { role: Role; side: Side }>();
     for (const p of c.board().flat()) if (p) want.set(p.square, { role: p.type as Role, side: p.color as Side });
@@ -661,6 +782,8 @@ export class LegionsScene {
       let f = this.figs.get(sq);
       if (!f) {
         f = this.tribes[w.side].figure(w.role, w.side);
+        dressFigure(f, this.looks[w.side], w.side);
+        f.root.traverse((o) => o.layers.enable(FIGURE_LAYER));
         this.figs.set(sq, f);
         this.live.add(f);
         this.scene.add(f.root);
@@ -670,6 +793,82 @@ export class LegionsScene {
       f.rest();
     }
     this.shown = fen;
+  }
+
+  /** A pencil sketch of a figure, front on: the figure alone is drawn small, then turned to lines and hatching on clear. */
+  private portrait(f: Fig): HTMLCanvasElement {
+    const W = 192;
+    const H = 256;
+    const rt = new WebGLRenderTarget(W, H);
+    const box = new Box3().setFromObject(f.root);
+    const c = box.getCenter(new Vector3());
+    const size = box.getSize(new Vector3());
+    const cam = new PerspectiveCamera(24, W / H, 0.1, 50);
+    const dist = (Math.max(size.y, (size.x * H) / W) * 0.62) / Math.tan((12 * Math.PI) / 180);
+    cam.position.copy(c).addScaledVector(new Vector3(0, 0, 1).applyQuaternion(f.root.quaternion), dist);
+    cam.lookAt(c);
+    // Only the figure (and the lights) are drawn.
+    const mine = new Set<Object3D>();
+    f.root.traverse((o) => mine.add(o));
+    const hidden: Object3D[] = [];
+    this.scene.traverse((o) => {
+      const d = o as Mesh;
+      if ((d.isMesh || (o as Sprite).isSprite || (o as Points).isPoints || (o as Line).isLine) && o.visible && !mine.has(o)) {
+        o.visible = false;
+        hidden.push(o);
+      }
+    });
+    const bg = this.scene.background;
+    const fog = this.scene.fog;
+    this.scene.background = null;
+    this.scene.fog = null;
+    const clear = new Color();
+    this.renderer.getClearColor(clear);
+    const alpha = this.renderer.getClearAlpha();
+    this.renderer.setClearColor(0x000000, 0);
+    this.renderer.setRenderTarget(rt);
+    this.renderer.clear();
+    this.renderer.render(this.scene, cam);
+    const px = new Uint8Array(W * H * 4);
+    this.renderer.readRenderTargetPixels(rt, 0, 0, W, H, px);
+    this.renderer.setRenderTarget(null);
+    this.renderer.setClearColor(clear, alpha);
+    this.scene.background = bg;
+    this.scene.fog = fog;
+    for (const o of hidden) o.visible = true;
+    rt.dispose();
+
+    // Brightness (clear is bright, the picture is upside down), then edges and hatching.
+    const lum = new Float32Array(W * H);
+    for (let y = 0; y < H; y++)
+      for (let x = 0; x < W; x++) {
+        const i = ((H - 1 - y) * W + x) * 4;
+        const a = px[i + 3] / 255;
+        const l = (0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2]) / 255;
+        lum[y * W + x] = Math.pow(Math.min(1, l / Math.max(a, 0.001)), 1 / 2.2) * a + (1 - a) * 1.5;
+      }
+    const out = document.createElement("canvas");
+    out.width = W;
+    out.height = H;
+    const g = out.getContext("2d")!;
+    const img = g.createImageData(W, H);
+    const at = (x: number, y: number) => lum[Math.min(H - 1, Math.max(0, y)) * W + Math.min(W - 1, Math.max(0, x))];
+    for (let y = 0; y < H; y++)
+      for (let x = 0; x < W; x++) {
+        const gx = -at(x - 1, y - 1) - 2 * at(x - 1, y) - at(x - 1, y + 1) + at(x + 1, y - 1) + 2 * at(x + 1, y) + at(x + 1, y + 1);
+        const gy = -at(x - 1, y - 1) - 2 * at(x, y - 1) - at(x + 1, y - 1) + at(x - 1, y + 1) + 2 * at(x, y + 1) + at(x + 1, y + 1);
+        const edge = Math.min(1, Math.max(0, (Math.hypot(gx, gy) - 0.1) / 0.3));
+        const l = lum[y * W + x];
+        const hatch = l < 1.2 ? ((x + y) % 6 < 3 && l < 0.45 ? 0.35 : 0) + ((x - y + 600) % 6 < 3 && l < 0.22 ? 0.35 : 0) : 0;
+        const ink = Math.min(1, edge + hatch);
+        const i = (y * W + x) * 4;
+        img.data[i] = 30;
+        img.data[i + 1] = 30;
+        img.data[i + 2] = 38;
+        img.data[i + 3] = Math.round(ink * 235);
+      }
+    g.putImageData(img, 0, 0);
+    return out;
   }
 
   /** Acts out the move that led to next; false if it could not (a jump), and the board will snap. */

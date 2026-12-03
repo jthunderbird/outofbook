@@ -1,7 +1,8 @@
 import { useState } from "react";
 import type { Screen } from "../App";
-import { levelOf, owns, update, useProfile, XP_PER_LEVEL } from "../profile";
-import { Castle, ChessKnight, Gamepad2, Globe, Lock, Puzzle, Settings as SettingsIcon, Swords } from "lucide-react";
+import { levelOf, useProfile, XP_PER_LEVEL } from "../profile";
+import { money } from "../economy";
+import { Castle, Coins, Star, ChessKnight, Globe, Puzzle, Settings as SettingsIcon, ShoppingCart, Swords } from "lucide-react";
 
 export function Home({ go }: { go: (s: Screen) => void }) {
   const p = useProfile();
@@ -18,16 +19,13 @@ export function Home({ go }: { go: (s: Screen) => void }) {
         </h1>
         <p>Every piece fights its own way</p>
       </div>
-      <div className="xp">
-        <div className="row">
-          <span>Level {level}</span>
-          <span className="muted">
-            {into} / {XP_PER_LEVEL} XP
-          </span>
-        </div>
-        <div className="bar">
-          <div style={{ width: `${(into / XP_PER_LEVEL) * 100}%` }} />
-        </div>
+      <div className="home-stats">
+        <span title={`${into} / ${XP_PER_LEVEL} XP to level ${level + 1}`}>
+          <Star size={13} /> Level {level}
+        </span>
+        <span title={money(p.credits)}>
+          <Coins size={13} /> {p.credits}
+        </span>
       </div>
       <div className="menu">
         <button className="btn gold" style={{ ["--i" as string]: 0 }} onClick={() => go({ name: "campaign" })}>
@@ -48,34 +46,30 @@ export function Home({ go }: { go: (s: Screen) => void }) {
             <small>Any strength, any side</small>
           </span>
         </button>
-        <button className="btn dark" style={{ ["--i" as string]: 2 }} disabled>
+        <button className="btn" style={{ ["--i" as string]: 2 }} onClick={() => go({ name: "trek" })}>
           <span className="icon">
             <Puzzle size={30} />
           </span>
           <span>
             Puzzles
-            <small>Coming soon</small>
+            <small>The puzzle trek: 250 timed challenges</small>
           </span>
         </button>
-        <button className={`btn ${owns(p, "mode:retro") ? "" : "dark"}`} style={{ ["--i" as string]: 3 }} disabled={!owns(p, "mode:retro")} onClick={() => update((q) => ({ ...q, retro: !q.retro }))}>
-          <span className="icon">{owns(p, "mode:retro") ? <Gamepad2 size={30} /> : <Lock size={30} />}</span>
-          <span>
-            Retro mode{owns(p, "mode:retro") ? (p.retro ? ": on" : ": off") : ""}
-            <small>{owns(p, "mode:retro") ? "Every battle drawn as a 16-bit game" : "Beat the puzzle challenges to unlock"}</small>
-          </span>
-        </button>
-        <button className="btn green" style={{ ["--i" as string]: 4 }} onClick={() => go({ name: "collection" })}>
+        <button className="btn green" style={{ ["--i" as string]: 3 }} onClick={() => go({ name: "collection" })}>
           <span className="icon">
             <Castle size={30} />
           </span>
           <span>
             Collection
-            <small>Tribes and courts</small>
+            <small>Tribes, courts and Retro mode</small>
           </span>
         </button>
         <div className="row-btns" style={{ marginTop: 0 }}>
-          <button className="btn dark small" style={{ ["--i" as string]: 5 }} onClick={() => setOnline(true)}>
+          <button className="btn dark small" style={{ ["--i" as string]: 4 }} onClick={() => setOnline(true)}>
             <Globe size={18} /> Play online
+          </button>
+          <button className="btn shop small" style={{ ["--i" as string]: 5 }} onClick={() => go({ name: "store" })}>
+            <ShoppingCart size={18} /> Store
           </button>
           <button className="btn dark small" style={{ ["--i" as string]: 6 }} onClick={() => go({ name: "settings" })}>
             <SettingsIcon size={18} /> Settings

@@ -5,6 +5,7 @@
 // most room. Perks (best-move hint, take-back) spend charges. The result waits
 // for the board to finish acting out the last move, then shows the XP and
 // anything unlocked.
+import { unlockName } from "../eras";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Chess } from "chess.js";
 import LegionsBoard from "@outofbook/legions/LegionsBoard";
@@ -14,8 +15,9 @@ import { court } from "@outofbook/legions/courts";
 import type { Screen } from "../App";
 import { findBattle } from "../campaign";
 import { bestMove, getMaia, maiaMove, unwatchMaia, type MaiaStatus } from "../opponent";
-import { award, owns, update, useProfile, type ItemId, type Reward } from "../profile";
-import { CircleArrowUp, Flag, Lightbulb, LockOpen, Settings as Cog, Undo2, Volume2, VolumeX, X } from "lucide-react";
+import { award, myEra, myLook, owns, update, useProfile, type ItemId, type Reward } from "../profile";
+import { gameCredits, money } from "../economy";
+import { CircleArrowUp, Coins, Flag, Lightbulb, LockOpen, Settings as Cog, Undo2, Volume2, VolumeX, X } from "lucide-react";
 import { Captured } from "../components/Captured";
 import { GameSettings } from "../components/GameSettings";
 import { TribeBanner } from "../components/TribeBanner";
@@ -39,6 +41,7 @@ type Outcome = { result: "win" | "loss" | "draw"; why: string };
 const ITEM_NAMES: Record<string, string> = { tribe: "Tribe", court: "Court" };
 const itemName = (id: ItemId) => {
   const [kind, name] = id.split(":");
+  if (kind === "mode") return unlockName(id);
   const t = kind === "tribe" ? TRIBES[name]?.name : court(name).name;
   return `${ITEM_NAMES[kind] ?? kind}: ${t ?? name}`;
 };
@@ -121,7 +124,7 @@ export function Game({ setup, go }: { setup: GameSetup; go: (s: Screen) => void 
         if (found.battle.boss) items.push(...found.chapter.reward);
       }
     } else xp = outcome.result === "win" ? Math.round(setup.elo / 10) : outcome.result === "draw" ? Math.round(setup.elo / 30) : 5;
-    setReward(award(xp, items));
+    setReward(award(xp, items, gameCredits(outcome.result, { tier: found?.chapter.tier, elo: setup.elo })));
   }, [outcome]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Dev: load any position, for trying out the screen: legionsGame.load(fen).
@@ -176,7 +179,9 @@ export function Game({ setup, go }: { setup: GameSetup; go: (s: Screen) => void 
           tribes={tribes}
           court={courtId}
           glow={p.glow}
-          pixel={p.retro && owns(p, "mode:retro")}
+          pixel={!myEra(p) && p.retro && owns(p, "mode:retro")}
+          looks={{ [me]: myLook(p) }}
+          era={myEra(p)}
           hint={hint}
         />
       </div>
@@ -277,6 +282,11 @@ export function Game({ setup, go }: { setup: GameSetup; go: (s: Screen) => void 
             {reward && (
               <>
                 <div style={{ margin: "14px 0 6px", fontSize: 22, color: "var(--gold)" }}>+{reward.xp} XP</div>
+                {reward.credits > 0 && (
+                  <div className="unlock">
+                    <Coins size={16} style={{ verticalAlign: -3 }} /> +{money(reward.credits)}
+                  </div>
+                )}
                 {reward.levelTo > reward.levelFrom && (
                   <div className="unlock">
                     <CircleArrowUp size={16} style={{ verticalAlign: -3 }} /> Level {reward.levelTo}! +1 hint, +1 take-back

@@ -22,6 +22,10 @@ export interface Stage {
   readonly camera: Camera;
   /** The court being played on (courts.ts), for effects that differ on a tribe's home. */
   readonly court: string;
+  /** Every figure on the board now (a move's own pieces included). */
+  figures(): Fig[];
+  /** A pencil sketch of a figure seen from the front, ink on clear (for a gravestone's face). */
+  portrait(f: Fig): HTMLCanvasElement;
   /** Shakes the camera for this many ms. */
   shake: number;
 }
@@ -48,4 +52,6 @@ export interface Tribe {
   ready?(): Promise<void>;
   /** Acts out a move (and its kill) by a figure of this tribe. */
   play(stage: Stage, move: TribeMove): Promise<void>;
+  /** A menu's showcase (a campaign page's hero): the figure, off the board, idles in its tribe's character until the returned stop is called. */
+  hero?(stage: Stage, f: Fig): () => void;
 }

@@ -51,17 +51,22 @@ import { glowMap } from "./figures";
 import { woodPanel, woodTexture } from "./wood";
 import { leafGeo, leafMaterials } from "./thornwood";
 import { Backdrop, cliff, FlatMap, hiTile } from "./pixel/world";
+import { preloadWake, theWake } from "./wakeCourt";
 
 export interface Court {
   id: string;
   name: string;
   /** The tribe whose home this is, if any. */
   tribe?: string;
+  /** The skin it was made for, if any (it comes with the skin). */
+  skin?: string;
   /** Colors for menus and for the scene behind it until its art has loaded. */
   top: string;
   bottom: string;
   /** A picture of it for menus. */
   preview?: string;
+  /** Loads what the court needs before it can be dressed (baked pieces); the scene waits for it. */
+  preload?: () => Promise<void>;
   /** Dresses the board and adds the scenery; null for the plain marble board. */
   dress?: (scene: Scene, board: Board) => CourtSet;
 }
@@ -88,6 +93,10 @@ export interface CourtSet {
   resize?(w: number, h: number): void;
   /** Height at which move markers lie, when the squares stand proud of the board. */
   markY?: number;
+  /** How far (radians) the camera may turn either way from the player's side; unlimited if not given. */
+  turn?: number;
+  /** The player's side: 1 for white, -1 for black (a court with a front turns to face them). */
+  orient?(s: 1 | -1): void;
   update(ms: number): void;
   dispose(): void;
 }
@@ -1044,11 +1053,14 @@ function epochFlat(scene: Scene, board: Board): CourtSet {
 export const COURTS: Court[] = [
   { id: "staunton", name: "Tournament Hall", tribe: "staunton", top: "#4a3020", bottom: "#060403", dress: tournamentHall },
   { id: "epoch-drifters", name: "Epoch Plains", tribe: "epoch-drifters", top: "#c45a96", bottom: "#3b2a78", dress: epochPlains },
-  { id: "epoch-flat", name: "Epoch Plains (2D)", tribe: "epoch-drifters", top: "#c45a96", bottom: "#3b2a78", dress: epochFlat },
+  { id: "epoch-flat", name: "Epoch Plains (2D)", tribe: "epoch-drifters", skin: "retro", top: "#c45a96", bottom: "#3b2a78", dress: epochFlat },
   ...BACKGROUNDS.map((b) => ({ id: b.id, name: b.name, top: b.top, bottom: b.bottom })),
   { id: "stormcourt", name: "Storm Keep", tribe: "stormcourt", top: "#3a3560", bottom: "#05060a", preview: art("stormcourt", "sky.webp"), dress: stormKeep },
   { id: "thornwood", name: "Heartwood Grove", tribe: "thornwood", top: "#1f3a28", bottom: "#020604", preview: art("thornwood", "forest.webp"), dress: heartwoodGrove },
+  { id: "wake", name: "The Wake", tribe: "restless", top: "#14262c", bottom: "#030708", preview: art("wake", "preview.webp"), preload: preloadWake, dress: theWake },
 ];
+
+/** Courts being built: playable where asked for by id (the mock pages), not yet in the Collection or the lists. */
 
 export const court = (id: string) => COURTS.find((c) => c.id === id) ?? COURTS[0];
 

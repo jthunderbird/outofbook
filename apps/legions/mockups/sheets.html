@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Retro sprite sheets</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        background: #0e0b1a;
+        color: #ece6ff;
+        font:
+          15px/1.45 system-ui,
+          sans-serif;
+      }
+      main {
+        max-width: 1100px;
+        margin: 0 auto;
+        padding: 16px;
+      }
+      h1 {
+        margin: 4px 0;
+        font-size: 22px;
+      }
+      h2 {
+        margin: 26px 0 6px;
+        font-size: 18px;
+        color: #c9b8ff;
+      }
+      nav a {
+        color: #9ec1ff;
+        margin-right: 14px;
+      }
+      .piece {
+        display: inline-block;
+        vertical-align: top;
+        margin: 8px 14px 8px 0;
+        background: #1a1530;
+        border-radius: 8px;
+        padding: 8px 10px 10px;
+      }
+      .piece b {
+        display: block;
+        margin-bottom: 6px;
+        color: #ffd98a;
+      }
+      .row {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .row span {
+        width: 54px;
+        font-size: 11px;
+        color: #9a90bb;
+      }
+      canvas {
+        image-rendering: pixelated;
+        background: #6a7498;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1 id="title">Sprite sheets</h1>
+      <nav id="nav"></nav>
+      <div id="sheets"></div>
+    </main>
+    <script type="module" src="./retro/sheets.ts"></script>
+  </body>
+</html>

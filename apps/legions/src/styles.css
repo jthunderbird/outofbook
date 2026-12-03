@@ -262,6 +262,13 @@ button {
   --c2: #d8342a;
   --lip: #6e1210;
 }
+.btn.shop {
+  --c1: #6fe6ff;
+  --c2: #1b9bd0;
+  --lip: #0a4a6e;
+  color: #02202e;
+  text-shadow: 0 1px 0 rgb(255 255 255 / 0.45);
+}
 .btn.dark {
   --c1: #3a2d63;
   --c2: #241a45;
@@ -536,8 +543,9 @@ input.text {
   user-select: text;
 }
 
-/* Wide screens (landscape, desktop): the banners stand either side of the board at its upper and lower corners, large, instead of taking its height. */
-@media (min-aspect-ratio: 1/1) and (min-width: 700px) {
+/* Wide screens (landscape, desktop): the banners stand either side of the board at its upper and lower corners, large, instead of taking its height.
+   Nearly square screens (a foldable opened, a tablet) keep the banners above and below: beside the board they would leave it too small. */
+@media (min-aspect-ratio: 3/2) and (min-width: 700px) {
   .game {
     display: block;
     padding: 0;
@@ -720,4 +728,857 @@ input.text {
 input[type="range"] {
   width: 100%;
   accent-color: var(--gold);
+}
+
+/* ---------- Campaign: one chapter a page, its hero shot behind ---------- */
+.campaign-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  opacity: 0;
+  transition:
+    opacity 0.45s,
+    filter 0.45s;
+}
+.campaign-stage.shown {
+  opacity: 1;
+}
+.campaign-stage.locked {
+  filter: brightness(0.32) saturate(0.35);
+}
+.campaign-hero {
+  position: absolute;
+  inset: 0;
+}
+/* The shot fades into the night at its top and bottom, under the title and the card. */
+.campaign-stage::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(180deg, #0b0718 0%, rgb(11 7 24 / 0.55) 14%, transparent 34%), linear-gradient(0deg, rgb(11 7 24 / 0.75) 0%, transparent 22%);
+}
+.campaign-swipe {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  touch-action: pan-y;
+}
+.screen.campaign {
+  pointer-events: none;
+  overflow: hidden;
+}
+.screen.campaign button,
+.screen.campaign select,
+.screen.campaign label {
+  pointer-events: auto;
+}
+.campaign .lead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+.campaign .lead select {
+  font: inherit;
+  color: var(--ink);
+  background: var(--panel);
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  padding: 6px 8px;
+}
+.campaign .side {
+  position: fixed;
+  top: 42%;
+  z-index: 2;
+}
+.campaign .side.left {
+  left: max(10px, env(safe-area-inset-left));
+}
+.campaign .side.right {
+  right: max(10px, env(safe-area-inset-right));
+}
+.campaign .side:disabled {
+  opacity: 0.25;
+}
+.campaign-lock {
+  position: fixed;
+  top: 32%;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+  font-size: 18px;
+  color: var(--gold);
+  text-shadow: 0 2px 8px #000;
+}
+.campaign-info {
+  margin-top: auto;
+  align-self: center;
+  width: min(640px, 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 16px 10px;
+  border-radius: 22px;
+  background: linear-gradient(180deg, rgb(20 12 44 / 0.15), rgb(20 12 44 / 0.82) 35%);
+  text-align: center;
+  z-index: 1;
+}
+.campaign-info .chapter-no {
+  font-size: 13px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+.campaign-info .tribe-banner img {
+  height: clamp(48px, 10dvh, 110px);
+}
+.campaign-info .story {
+  margin: 0;
+  color: var(--muted);
+  font-weight: 500;
+  font-size: 15px;
+}
+.campaign-info .reward {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  color: var(--gold);
+}
+.campaign-info .fight {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+.campaign-info .fight .btn.gold {
+  width: min(360px, 100%);
+  justify-content: center;
+}
+.campaign-info .pips {
+  display: flex;
+  gap: 10px;
+}
+.campaign-info .pip {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 2px solid var(--edge);
+  background: var(--panel);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  cursor: pointer;
+}
+.campaign-info .pip.won {
+  color: var(--gold);
+  border-color: var(--gold-deep);
+}
+.campaign-info .pip.next {
+  border-color: var(--gold);
+  box-shadow: 0 0 10px rgb(255 211 107 / 0.6);
+}
+.campaign-info .pip.boss {
+  color: var(--bad);
+}
+.campaign-info .pip:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.campaign-info .dots {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+.campaign-info .dots button {
+  width: 10px;
+  height: 10px;
+  padding: 0;
+  border-radius: 50%;
+  border: none;
+  background: rgb(255 255 255 / 0.3);
+  cursor: pointer;
+}
+.campaign-info .dots button.on {
+  background: var(--gold);
+  width: 26px;
+  border-radius: 5px;
+}
+.campaign .topbar,
+.campaign-info {
+  position: relative;
+  z-index: 2;
+}
+@media (max-aspect-ratio: 4/5) {
+  .campaign .lead > span {
+    display: none;
+  }
+  .campaign .lead select {
+    max-width: 42vw;
+  }
+  .campaign-info .story {
+    font-size: 14px;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .campaign .side {
+    top: 30%;
+  }
+}
+/* Wide screens: the chapter's card stands at the left, the hero in the middle of the scene. */
+@media (min-aspect-ratio: 4/3) {
+  .campaign-info {
+    position: fixed;
+    left: max(84px, env(safe-area-inset-left));
+    top: 50%;
+    transform: translateY(-50%);
+    margin: 0;
+    width: min(380px, 34vw);
+    background: rgb(20 12 44 / 0.78);
+    border: 1px solid var(--edge);
+  }
+  .campaign-lock {
+    left: 62%;
+  }
+}
+
+/* ---------- Puzzle trek: the track through space behind, the challenge card and meter over it ---------- */
+.trek-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  /* The screen over it lets touches through; the world takes them. */
+  pointer-events: auto;
+}
+.trek-stage::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgb(4 3 12 / 0.7) 0%, transparent 18%), linear-gradient(0deg, rgb(4 3 12 / 0.85) 0%, transparent 34%);
+}
+.screen.trek {
+  pointer-events: none;
+  overflow: hidden;
+}
+.screen.trek button,
+.screen.trek .trek-card {
+  pointer-events: auto;
+}
+.screen.trek .topbar,
+.trek-card,
+.trek-done {
+  position: relative;
+  z-index: 2;
+}
+.small {
+  font-size: 13px;
+}
+.trek-tallies {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 6px 12px;
+  border-radius: 12px;
+  background: var(--panel);
+  border: 1px solid var(--edge);
+  font-size: 14px;
+}
+.trek-tallies span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.trek-tallies .good {
+  color: var(--good);
+}
+.trek-tallies .bad {
+  color: var(--bad);
+}
+.trek-tallies .all {
+  flex-basis: 100%;
+  justify-content: flex-end;
+  font-size: 12px;
+}
+.trek-done {
+  align-self: center;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 10px;
+  padding: 10px 16px;
+  border-radius: 16px;
+  background: rgb(60 40 10 / 0.8);
+  border: 1px solid var(--gold-deep);
+  color: var(--gold);
+  pointer-events: auto;
+}
+.trek-card {
+  margin-top: auto;
+  align-self: center;
+  width: min(620px, 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 16px 12px;
+  border-radius: 22px;
+  background: rgb(14 10 36 / 0.8);
+  border: 1px solid var(--edge);
+  text-align: center;
+}
+.trek-where {
+  font-size: 13px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+.trek-asks {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 18px;
+  font-size: 17px;
+}
+.trek-asks span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.trek-card > .btn.gold {
+  width: min(340px, 100%);
+  justify-content: center;
+}
+.trek-meter {
+  display: flex;
+  gap: 3px;
+  width: 100%;
+  height: 16px;
+  margin-top: 4px;
+}
+.trek-meter .seg {
+  position: relative;
+  flex-basis: 0;
+  min-width: 6px;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: rgb(255 255 255 / 0.12);
+  overflow: visible;
+  cursor: pointer;
+}
+.trek-meter .fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 4px;
+  background: linear-gradient(90deg, var(--gold-deep), var(--gold));
+}
+.trek-meter .here {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 4px;
+  margin-left: -2px;
+  border-radius: 2px;
+  background: #7fe3ff;
+  box-shadow: 0 0 8px #7fe3ff;
+}
+
+/* ---------- A puzzle challenge: its clock and progress over the board ---------- */
+.puzzle-clock {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 26px;
+  font-variant-numeric: tabular-nums;
+}
+.puzzle-clock.low {
+  color: var(--bad);
+  animation: pulse-low 0.8s ease-in-out infinite;
+}
+@keyframes pulse-low {
+  50% {
+    opacity: 0.55;
+  }
+}
+.puzzle-dots {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 4px;
+}
+.puzzle-dots span {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.18);
+}
+.puzzle-dots .done {
+  background: var(--gold);
+}
+.puzzle-dots .now {
+  background: #7fe3ff;
+  box-shadow: 0 0 8px #7fe3ff;
+}
+.puzzle-prompt {
+  font-size: 17px;
+  color: var(--muted);
+}
+.puzzle-prompt.on {
+  color: var(--gold);
+}
+@media (max-aspect-ratio: 4/5) {
+  .trek .topbar h2 {
+    font-size: 19px;
+    white-space: nowrap;
+  }
+  .trek-tallies {
+    gap: 2px 8px;
+    padding: 5px 9px;
+    font-size: 12px;
+  }
+}
+
+/* ---------- Collection: the bedroom wall of shelves behind, the item's card over it ---------- */
+.collection-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: auto;
+}
+.screen.collection {
+  pointer-events: none;
+  overflow: hidden;
+}
+.screen.collection button {
+  pointer-events: auto;
+}
+.screen.collection .topbar,
+.collection-card,
+.collection-hint {
+  position: relative;
+  z-index: 2;
+}
+.collection-count {
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgb(14 10 36 / 0.7);
+  border: 1px solid var(--edge);
+  font-size: 14px;
+  color: var(--gold);
+}
+.shelf-lock {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 1;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  max-width: 140px;
+  text-align: center;
+  font-size: 12px;
+  line-height: 1.2;
+  color: var(--gold);
+  text-shadow:
+    0 1px 3px #000,
+    0 0 8px #000;
+}
+.collection-card {
+  margin-top: auto;
+  align-self: center;
+  width: min(520px, 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 16px;
+  border-radius: 22px;
+  background: rgb(14 10 36 / 0.85);
+  border: 1px solid var(--edge);
+  text-align: center;
+}
+.collection-card h3 {
+  margin: 0;
+}
+.collection-card > .btn.small:not(.close) {
+  width: min(320px, 100%);
+  justify-content: center;
+}
+.collection-card .close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  min-width: 0;
+  padding: 6px;
+}
+.collection-hint {
+  margin-top: auto;
+  align-self: center;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgb(14 10 36 / 0.7);
+}
+.shelf-lock.tight span {
+  display: none;
+}
+
+/* ---------- Puzzle medals: gold, silver and bronze coins ---------- */
+.medal-won,
+.medal-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.medal-won {
+  font-size: 18px;
+  color: var(--gold);
+}
+.coin {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  display: inline-block;
+  box-shadow:
+    inset 0 -2px 0 rgb(0 0 0 / 0.25),
+    0 0 6px rgb(255 255 255 / 0.25);
+}
+.medal-won .coin {
+  width: 20px;
+  height: 20px;
+}
+.m3 .coin {
+  background: radial-gradient(circle at 35% 30%, #fff3b0, #f2c230 45%, #a8780c);
+}
+.m2 .coin {
+  background: radial-gradient(circle at 35% 30%, #ffffff, #c8ccd6 45%, #7a808e);
+}
+.m1 .coin {
+  background: radial-gradient(circle at 35% 30%, #ffd2a8, #c8783a 45%, #7a4214);
+}
+
+/* ---------- Trophy room: shelves down a wood-paneled wall ---------- */
+.screen.trophies {
+  background: repeating-linear-gradient(90deg, rgb(0 0 0 / 0.18) 0 2px, transparent 2px 120px), linear-gradient(180deg, #3a2414, #1e1008);
+  overflow-y: auto;
+}
+.trophy-btn {
+  margin-right: 8px;
+  pointer-events: auto;
+}
+.trophy-shelf {
+  margin: 10px 0 22px;
+}
+.trophy-shelf h3 {
+  margin: 0 0 8px;
+  color: var(--gold);
+  text-shadow: 0 2px 6px #000;
+}
+.trophy-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px 14px;
+  padding: 12px 10px 0;
+  border-bottom: 14px solid #5a3820;
+  box-shadow: 0 10px 14px -8px #000;
+}
+.trophy,
+.medal-case {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 128px;
+}
+.trophy .cup {
+  width: 72px;
+  height: 80px;
+  filter: drop-shadow(0 4px 6px #000);
+}
+.trophy .cup.dim,
+.medal-case.locked .coins {
+  filter: brightness(0.45) saturate(0.6);
+}
+.trophy-lock {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--gold);
+  text-align: center;
+}
+.trophy .plate,
+.medal-case .plate {
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: linear-gradient(#d9b45a, #8a6424);
+  color: #2c1d08;
+  font:
+    600 12px Georgia,
+    serif;
+  text-align: center;
+  margin-bottom: 6px;
+}
+.medal-case {
+  width: 150px;
+}
+.medal-case .coins {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+  padding: 8px;
+  min-height: 40px;
+  border-radius: 6px;
+  background: #241018;
+  box-shadow: inset 0 0 0 2px #8a6424;
+}
+.medal-case .m0 .coin {
+  background: #120a10;
+  box-shadow: inset 0 0 0 1px #4a3a30;
+}
+.trek-progress {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: 8px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgb(14 10 36 / 0.8);
+  border: 1px solid var(--gold);
+  color: var(--gold);
+  font-weight: 700;
+  font-size: 16px;
+}
+
+/* ---------- Home key art ---------- */
+.home-scene {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  background: #07050d;
+  opacity: 0;
+  transition: opacity 0.9s ease;
+  pointer-events: none;
+}
+.home-scene.ready {
+  opacity: 1;
+}
+.hs-stage {
+  position: absolute;
+  left: 50%;
+  top: var(--top, 0);
+  width: var(--sw, 100%);
+  height: var(--sh, 100%);
+  transform: translateX(-50%);
+}
+.hs-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+.hs-layer {
+  will-change: transform;
+}
+.hs-fg {
+  animation: hs-drift 9s ease-in-out infinite alternate;
+}
+@keyframes hs-drift {
+  from {
+    opacity: 0.8;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.hs-flash {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 0.05s;
+}
+.hs-flash.left {
+  background: radial-gradient(60% 70% at 25% 20%, var(--flash), transparent 70%);
+}
+.hs-flash.right {
+  background: radial-gradient(60% 70% at 75% 20%, var(--flash), transparent 70%);
+}
+.hs-embers {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+/* Dark at the edges and where the menu sits, so the text reads. */
+.hs-shade {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(70% 60% at 50% 55%, rgb(5 3 12 / 0.55), transparent 75%), linear-gradient(180deg, rgb(5 3 12 / 0.5), transparent 28%, transparent 70%, rgb(5 3 12 / 0.7));
+}
+@media (max-aspect-ratio: 3/4) {
+  /* A tall screen: the art above, melting into the dark, the menu at the bottom. */
+  .hs-shade {
+    background: linear-gradient(180deg, #07050d 11%, rgb(5 3 12 / 0.5) 17%, transparent 27%, rgb(5 3 12 / 0.5) 62%, #07050d 82%);
+  }
+  .screen[data-testid="home"] .menu {
+    margin-top: auto;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hs-fg {
+    animation: none;
+  }
+}
+
+/* ---------- Home: level and credits, small in the corner ---------- */
+.home-stats {
+  position: fixed;
+  top: max(10px, env(safe-area-inset-top));
+  left: 12px;
+  z-index: 2;
+  display: flex;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-shadow: 0 1px 2px #000a;
+}
+.home-stats span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgb(10 6 24 / 0.5);
+  border: 1px solid var(--edge);
+}
+.home-stats svg {
+  color: var(--gold);
+}
+
+/* ---------- Credits in the top bars, and the Store ---------- */
+.wallet {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgb(14 10 36 / 0.7);
+  border: 1px solid var(--edge);
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--gold);
+}
+.home .row-btns .btn,
+.menu .row-btns .btn {
+  padding-inline: 6px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.store-section h3 {
+  margin: 8px 0 10px;
+  font-size: 15px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.store-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 12px;
+  margin-bottom: 18px;
+}
+.product {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  padding: 10px;
+  border-radius: 16px;
+  background: var(--panel);
+  border: 1px solid var(--edge);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    transform 0.12s,
+    border-color 0.12s;
+}
+.product:not(:disabled):hover {
+  transform: translateY(-2px);
+  border-color: #6fe6ff88;
+}
+.product.owned {
+  opacity: 0.55;
+  cursor: default;
+}
+.product-art {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 1;
+  border-radius: 10px;
+  background: rgb(5 2 15 / 0.45);
+  overflow: hidden;
+  color: var(--gold);
+}
+.product-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.product-name {
+  font-weight: 800;
+  font-size: 16px;
+}
+.product-blurb {
+  flex: 1;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--muted);
+}
+.product-price {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgb(255 211 107 / 0.16);
+  color: var(--gold);
+  font-weight: 800;
+  font-size: 14px;
+}
+.product-price.short {
+  background: rgb(255 106 106 / 0.14);
+  color: var(--bad);
+}
+.product-price.got {
+  background: rgb(79 224 138 / 0.14);
+  color: var(--good);
 }
