@@ -1,6 +1,6 @@
 // The game review page: layout, repertoire alerts, the live engine and its choices.
 import { expect, test, type Page } from "@playwright/test";
-import { analyzed, clickSquare, closeReview, games300, hasGames, nav, pageErrors, seedGames } from "./helpers";
+import { analyzed, clickSquare, closeReview, games300, hasGames, openImported, pageErrors, seedGames } from "./helpers";
 
 test.skip(!hasGames, "needs packages/core/test/fixtures/local/games300.json");
 
@@ -9,9 +9,9 @@ test.beforeEach(async ({ page }) => {
   await analyzed(page);
 });
 
-/** Opens the n-th game of the Games list in review. */
+/** Opens the n-th imported game of the Review tab in review. */
 async function openGame(page: Page, n = 0) {
-  await nav(page, "games");
+  await openImported(page);
   await page.locator("table tbody tr").nth(n).click();
   await expect(page.getByTestId("review-repertoire")).toBeVisible();
 }

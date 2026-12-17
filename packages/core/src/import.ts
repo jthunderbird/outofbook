@@ -28,6 +28,8 @@ export async function importLichess(f: ImportFilters, token: string | null, onGa
     opening: "false",
     clocks: "false",
     pgnInJson: "false",
+    accuracy: "true",
+    ongoing: "false",
   });
   if (f.since) q.set("since", String(f.since));
   if (f.speeds.length) q.set("perfType", f.speeds.join(","));
@@ -73,6 +75,11 @@ export async function importLichess(f: ImportFilters, token: string | null, onGa
         rated: g.rated,
         sans: g.moves.split(" "),
         evals: g.analysis?.map((a: { eval?: number; mate?: number }) => (a.eval !== undefined ? { cp: a.eval } : a.mate !== undefined ? { mate: a.mate } : null)),
+        ...(g.players.white.rating ? { whiteRating: g.players.white.rating } : {}),
+        ...(g.players.black.rating ? { blackRating: g.players.black.rating } : {}),
+        ...(g.players.white.analysis?.accuracy !== undefined || g.players.black.analysis?.accuracy !== undefined
+          ? { accuracy: { w: g.players.white.analysis?.accuracy, b: g.players.black.analysis?.accuracy } }
+          : {}),
       });
       count++;
       if (batch.length >= 10) flush(false);

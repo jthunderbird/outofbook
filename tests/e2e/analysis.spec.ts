@@ -1,7 +1,7 @@
 // The analysis views on the user's real games (local fixture, 300 games).
 import { expect, test } from "@playwright/test";
 import { Chess } from "chess.js";
-import { analyzed, clickSquare, games300, hasGames, move, nav, pageErrors, seedGames } from "./helpers";
+import { analyzed, clickSquare, games300, hasGames, move, nav, openImported, pageErrors, seedGames } from "./helpers";
 
 test.skip(!hasGames, "needs packages/core/test/fixtures/local/games300.json");
 
@@ -65,7 +65,7 @@ test("the book explorer opens from a list row, and its board explores freely", a
 });
 
 test("a game opens in review with accuracy and the eval graph", async ({ page }) => {
-  await nav(page, "games");
+  await openImported(page);
   await page.locator("table tbody tr").first().click();
   await expect(page.getByTestId("accuracy")).toBeVisible();
   await expect(page.getByTestId("eval-graph")).toBeVisible();

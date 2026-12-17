@@ -6,7 +6,8 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 import Anthropic from "@anthropic-ai/sdk";
 
-export type ClaudeKind = "coach" | "explain" | "repertoire";
+export type ClaudeKind = "coach" | "review" | "explain" | "repertoire";
+export const CLAUDE_KINDS: ClaudeKind[] = ["coach", "review", "explain", "repertoire"];
 
 /** One turn as the client keeps it: user turns are text; assistant turns are the content blocks Claude returned, sent back unchanged. */
 export interface ClaudeTurn {
@@ -37,7 +38,17 @@ const EXPLAIN = `You are a chess coach inside an opening-repertoire app. Explain
 
 const REPERTOIRE = `You are a chess coach inside an opening-repertoire app. Answer the player's question from the repertoire summary given, in at most five short sentences or a short list. Be concrete: name moves and openings from the summary. Plain text, no headers.`;
 
-const SYSTEM: Record<ClaudeKind, string> = { coach: COACH, explain: EXPLAIN, repertoire: REPERTOIRE };
+const REVIEW = `You are the AI Master, a grandmaster reviewing a finished game with a club player in the OutOfBook chess app. Your tone is neutral and direct.
+
+You are given the game with the engine's verdicts and best moves, and sometimes the player's repertoire. The engine facts are correct; rely on them, but do not quote evaluation numbers or percentages. Name moves in standard algebraic notation with move numbers.
+
+When asked to coach the player on the game: go through the player's mistakes and the turning points in order, at most six moments, one to three sentences each: what happened, what was better and why. Mention the opponent's mistakes only when they were missed chances for the player. End with one or two lessons to take away.
+
+When the player asks a question, the app says which position they are looking at: answer about that position or move, briefly and concretely. If they challenge you and are right, say so; if not, show why with a concrete line.
+
+Write plain text with no headers, lists or markdown: your words may be read aloud.`;
+
+const SYSTEM: Record<ClaudeKind, string> = { coach: COACH, review: REVIEW, explain: EXPLAIN, repertoire: REPERTOIRE };
 
 /** The real call: Opus 5.5, adaptive thinking at low effort (the same all game, so the cache holds), streamed, with server-side fallbacks. */
 export const anthropicCall: ClaudeCall = async (key, kind, turns, onText, signal) => {

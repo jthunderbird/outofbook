@@ -36,7 +36,7 @@ const buildPrompt = (p: ExplainInput) => {
   return lines.join("\n");
 };
 
-export type ClaudeKind = "coach" | "explain" | "repertoire";
+export type ClaudeKind = "coach" | "review" | "explain" | "repertoire";
 
 /** One turn of a conversation: user turns are text, assistant turns are Claude's content blocks, kept and sent back unchanged. */
 export interface ClaudeTurn {

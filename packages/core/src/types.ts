@@ -16,6 +16,11 @@ export interface RawGame {
   sans: string[];
   /** Lichess server analysis, one entry per ply (eval after that ply), white POV. */
   evals?: ({ cp?: number; mate?: number } | null)[];
+  /** Ratings at the time of the game (Lichess). */
+  whiteRating?: number;
+  blackRating?: number;
+  /** Lichess's accuracy (%) for each side, when the game was analyzed there. */
+  accuracy?: { w?: number; b?: number };
 }
 
 /** One engine line, white POV. */

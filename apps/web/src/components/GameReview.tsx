@@ -20,6 +20,9 @@ import { IS_CAPACITOR } from "../lib/platform";
 import type { Settings } from "../lib/settings";
 import { BAD_VERDICTS, type BookStatus, type Line, type MoveStat, type PosEval, type RawGame, type RepertoireModel, type Side, type Verdict } from "@outofbook/core/types";
 import { AskClaude } from "./AskClaude";
+import { CoachPanel, useReviewCoach } from "./AiMaster";
+import { reviewGameText } from "@outofbook/core/coach";
+import { useClaudeKey } from "../lib/claudeKey";
 import { BookChip, BOOK_COLOR, SideIcon, VERDICT_COLOR, VERDICT_LABEL, VerdictChip, VerdictIcon } from "./bits";
 import { Board, EvalBar, uciArrow, type Arrow } from "./Board";
 import type { VerdictOf } from "./RepertoireView";
@@ -68,6 +71,7 @@ export function GameReview({
   settings,
   onSettings,
   onPractice,
+  repertoireSummary,
 }: {
   game: RawGame;
   model: RepertoireModel;
@@ -77,8 +81,10 @@ export function GameReview({
   settings: Settings;
   /** Saves engine choices made on this page (they become the defaults). */
   onSettings: (s: Partial<Settings>) => void;
-  /** Opens Play vs bot from this position, as the user's color. */
+  /** Opens Train from this position, as the user's color. */
   onPractice: (color: Side, ucis: string[]) => void;
+  /** The user's repertoire summary, for the AI Master (when games are loaded). */
+  repertoireSummary?: () => string;
 }) {
   // Games outside the loaded set (e.g. bot games) get a summary of their own.
   const inModel = !!model.games[game.id];
@@ -160,7 +166,7 @@ export function GameReview({
     panel: 0,
   }));
   const wide = fit.mode === "desk";
-  const [tab, setTab] = useState<"rep" | "engine" | "moves">("rep");
+  const [tab, setTab] = useState<"rep" | "engine" | "moves" | "coach">("rep");
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -559,6 +565,58 @@ export function GameReview({
       )}
     </div>
   );
+
+  // The AI Master on this game: "Coach me" goes through the whole game once; questions follow.
+  const claudeKey = useClaudeKey();
+  const coach = useReviewCoach(() =>
+    [
+      reviewGameText({
+        white: game.white,
+        black: game.black,
+        whiteRating: game.whiteRating,
+        blackRating: game.blackRating,
+        result: game.result,
+        userColor: s.color,
+        speed: game.speed,
+        opening: s.opening,
+        sans,
+        verdicts,
+        bests: ucis.map((u, i) => {
+          const best = ev(i)?.lines[0]?.pv[0];
+          return best && best !== u ? uciToSan(fens[i], best) : undefined;
+        }),
+      }),
+      repertoireSummary ? `\nThe player's repertoire (from their imported games):\n${repertoireSummary()}` : "",
+    ].join("\n"),
+  );
+  const coachCard =
+    claudeKey.status === "set" ? (
+      <CoachPanel
+        ai={coach}
+        onAsk={(q) => coach.ask(q, ply, sans, fens[ply])}
+        onJump={go}
+        intro="The AI Master knows the whole game and the engine's verdicts. Ask about any move, or let it walk you through the game."
+        actions={
+          <Button
+            size="sm"
+            variant="primary"
+            onClick={coach.coachMe}
+            disabled={coach.busy || progress !== null}
+            title={progress !== null ? "Waiting for the engine to finish the game" : undefined}
+            data-testid="coach-me"
+          >
+            Coach me on this game
+          </Button>
+        }
+      />
+    ) : (
+      <Card data-testid="coach-panel">
+        <div className="ui-h2 mb-1">AI Master</div>
+        <div className="text-sm text-muted">
+          {claudeKey.status === "no-login" ? "Log in with Lichess and add" : "Add"} your Anthropic API key in Settings to have the AI Master review this game with you.
+        </div>
+      </Card>
+    );
 
   const summary = (
     <Card data-testid="accuracy">
@@ -975,6 +1033,7 @@ export function GameReview({
               ["rep", "Repertoire"],
               ["engine", "Engine"],
               ["moves", "Moves"],
+              ["coach", "AI Master"],
             ]}
           />
           <div className="@container -mr-1 flex min-h-0 flex-1 flex-col gap-[var(--gap)] overflow-y-auto pr-1">
@@ -986,6 +1045,7 @@ export function GameReview({
                 {graphCard}
               </div>
             )}
+            {tab === "coach" && coachCard}
             {tab === "moves" && (
               <>
                 {summary}
@@ -1003,6 +1063,8 @@ export function GameReview({
       {boardColumn}
       <div className="@container flex min-w-0 flex-col gap-[var(--gap)]">
         {repCard}
+
+        {coachCard}
 
         {graphEngine}
 

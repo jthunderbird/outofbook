@@ -7,7 +7,7 @@ export const fakeClaude: ClaudeCall = async (_key, kind, turns, onText) => {
   const last = turns[turns.length - 1].content as string;
   // The coach's first turn starts with the profile: echo the trigger or the question instead.
   const lines = last.split("\n");
-  const firstLine = (lines.find((l) => /^(Mistake trigger|The player asks)/.test(l)) ?? lines[0]).slice(0, 120);
+  const firstLine = (lines.find((l) => /^(Mistake trigger|The player asks|Coach me)/.test(l)) ?? lines[0]).slice(0, 120);
   const text = `[fake ${kind}] ${firstLine}`;
   for (const part of text.match(/.{1,12}/gs) ?? []) {
     onText(part);

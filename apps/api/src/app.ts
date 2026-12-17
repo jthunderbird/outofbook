@@ -9,7 +9,7 @@ import fastifyStatic from "@fastify/static";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type pg from "pg";
-import { anthropicCall, decryptKey, encryptKey, validTurns, type ClaudeCall, type ClaudeKind } from "./claude.js";
+import { anthropicCall, CLAUDE_KINDS, decryptKey, encryptKey, validTurns, type ClaudeCall, type ClaudeKind } from "./claude.js";
 import { registerReleases } from "./releases.js";
 
 export const SAVE_LIMIT = 200;
@@ -130,7 +130,7 @@ export async function buildApp(o: AppOptions): Promise<FastifyInstance> {
     const u = await userOf(req);
     if (!u) return reply.code(401).send({ error: "not logged in" });
     const body = req.body as { kind?: ClaudeKind; turns?: unknown };
-    if (!body || !["coach", "explain", "repertoire"].includes(body.kind as string)) return reply.code(400).send({ error: "unknown kind" });
+    if (!body || !CLAUDE_KINDS.includes(body.kind as ClaudeKind)) return reply.code(400).send({ error: "unknown kind" });
     if (!validTurns(body.turns)) return reply.code(400).send({ error: "bad conversation" });
     const now = Date.now();
     const times = (recent.get(u.id) ?? []).filter((t) => now - t < 3_600_000);

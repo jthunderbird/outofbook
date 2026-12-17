@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { coachProfileText, isCoachTrigger, isCritical, mistakeTurnText, movesText, questionTurnText } from "../src/coach";
+import { coachProfileText, isCoachTrigger, isCritical, mistakeTurnText, movesText, questionTurnText, reviewGameText, reviewQuestionText } from "../src/coach";
 import type { PosEval } from "../src/types";
 
 const ev = (...lines: [number, string[]][]): PosEval => ({ lines: lines.map(([cp, pv]) => ({ cp, pv })), depth: 14, source: "engine" });
@@ -73,5 +73,30 @@ describe("coach turns", () => {
     expect(text).toBe(
       "Player profile\n- Plays Black in this training game against a bot: Maia 1500.\n- Rating about 1600.\n- The game started from a position after: 1. e4\n\nRepertoire (from the player's imported games):\n12 games.",
     );
+  });
+});
+
+describe("game review turns", () => {
+  it("marks the engine's verdicts and lists the mistakes with the best moves", () => {
+    const text = reviewGameText({
+      white: "me",
+      black: "them",
+      whiteRating: 1500,
+      result: "0-1",
+      userColor: "w",
+      speed: "blitz",
+      opening: "Italian Game",
+      sans: ["e4", "e5", "Qh5", "Nc6", "Bc4", "Nf6", "Qxf7#"],
+      verdicts: ["best", "best", "inaccuracy", "best", "best", "blunder", "best"],
+      bests: [undefined, undefined, "Nf3", undefined, undefined, "g6", undefined],
+    });
+    expect(text).toContain("White: me (1500); Black: them; result 0-1; blitz.");
+    expect(text).toContain("1. e4 e5 2. Qh5?! Nc6 3. Bc4 Nf6?? 4. Qxf7#");
+    expect(text).toContain("- 3... Nf6 by the opponent: blunder; engine best g6");
+    expect(text).not.toContain("by the player");
+  });
+  it("says where the player is looking", () => {
+    expect(reviewQuestionText("why?", 3, ["e4", "e5", "Qh5"], "F")).toBe("The player asks (looking at the position after 2. Qh5, FEN F): why?");
+    expect(reviewQuestionText("plan?", 0, [], "F")).toContain("the starting position");
   });
 });

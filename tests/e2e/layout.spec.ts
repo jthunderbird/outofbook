@@ -2,7 +2,7 @@
 // page), the bot's prompt and side column stay on screen, and a review is
 // closed from its nav item.
 import { expect, test, type Browser } from "@playwright/test";
-import { analyzed, closeReview, games300, hasGames, move, nav, seedGames } from "./helpers";
+import { analyzed, closeReview, games300, hasGames, move, nav, openImported, seedGames } from "./helpers";
 
 test.skip(!hasGames, "needs packages/core/test/fixtures/local/games300.json");
 
@@ -48,7 +48,7 @@ for (const [name, w, h] of SIZES)
 
 test("review: progress over the board, no header box, closed from the nav item", async ({ browser }) => {
   const page = await open(browser, 840, 700);
-  await nav(page, "games");
+  await openImported(page);
   await page.locator("table tbody tr").first().click();
   await expect(page.getByTestId("review-repertoire")).toBeVisible();
   await expect(page.getByRole("button", { name: "Close", exact: true })).toHaveCount(0);
@@ -61,7 +61,7 @@ test("review: progress over the board, no header box, closed from the nav item",
 for (const [name, w, h] of SIZES.slice(0, 3))
   test(`review, ${name}: board and tabbed panel fill the screen, the repertoire and the engine lines in view`, async ({ browser }) => {
     const page = await open(browser, w, h);
-    await nav(page, "games");
+    await openImported(page);
     await page.locator("table tbody tr").nth(3).click();
     await expect(page.getByTestId("review-repertoire")).toBeVisible();
     await page.getByRole("button", { name: "Next move" }).click();

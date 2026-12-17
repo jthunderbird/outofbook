@@ -75,3 +75,9 @@ export const move = async (page: Page, from: string, to: string) => {
   await clickSquare(page, from);
   await clickSquare(page, to);
 };
+
+/** The Review tab's imported games (the old Games list), behind the "Imported games" switch. */
+export const openImported = async (page: Page) => {
+  await nav(page, "games");
+  await page.getByRole("radio", { name: /Imported games/ }).click();
+};

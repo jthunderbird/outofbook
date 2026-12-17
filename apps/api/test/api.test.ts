@@ -161,6 +161,9 @@ describe.runIf(url)("API", () => {
       ).toBe("[fake coach] Mistake trigger. 1. e4 e5");
       expect(out.at(-1)).toMatchObject({ t: "done", stop: "end_turn", content: [{ type: "text" }] });
       expect(usedKeys.at(-1)).toBe(KEY);
+      // Game review has its own kind.
+      const review = lines((await ask("carol", [{ role: "user", content: "Coach me on this game" }], "review")).body);
+      expect(review.at(-1)).toMatchObject({ t: "done" });
     });
 
     it("refuses without a key, with a bad conversation, or an unknown kind", async () => {

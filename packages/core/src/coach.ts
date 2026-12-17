@@ -106,3 +106,54 @@ export function questionTurnText(question: string, history: string[], sinceSpoke
     .filter(Boolean)
     .join("\n");
 }
+
+/** A finished game for the AI Master to review with the player (the first turn of a review conversation). */
+export interface ReviewGameFacts {
+  white: string;
+  black: string;
+  whiteRating?: number;
+  blackRating?: number;
+  result: string;
+  userColor: Side;
+  speed: string;
+  opening?: string;
+  sans: string[];
+  /** Per ply: the engine's verdict on the move, and its best move there in SAN (when it differs). */
+  verdicts: (Verdict | undefined)[];
+  bests: (string | undefined)[];
+}
+
+const MARK: Partial<Record<Verdict, string>> = { inaccuracy: "?!", mistake: "?", blunder: "??" };
+
+export function reviewGameText(f: ReviewGameFacts): string {
+  const name = (n: string, r?: number) => (r ? `${n} (${r})` : n);
+  const moves: string[] = [];
+  const notes: string[] = [];
+  f.sans.forEach((san, i) => {
+    if (i % 2 === 0) moves.push(`${i / 2 + 1}.`);
+    const v = f.verdicts[i];
+    moves.push(san + (v ? (MARK[v] ?? "") : ""));
+    if (v === "mistake" || v === "blunder") {
+      const who = (i % 2 === 0) === (f.userColor === "w") ? "player" : "opponent";
+      notes.push(`- ${Math.floor(i / 2) + 1}${i % 2 ? "..." : "."} ${san} by the ${who}: ${v}${f.bests[i] ? `; engine best ${f.bests[i]}` : ""}`);
+    }
+  });
+  return [
+    "Game to review",
+    `- White: ${name(f.white, f.whiteRating)}; Black: ${name(f.black, f.blackRating)}; result ${f.result}; ${f.speed}.`,
+    `- The player is ${f.userColor === "w" ? "White" : "Black"}.`,
+    f.opening ? `- Opening: ${f.opening}` : null,
+    `- Moves (engine marks: ?! inaccuracy, ? mistake, ?? blunder): ${moves.join(" ")}`,
+    notes.length ? `Mistakes and blunders:\n${notes.join("\n")}` : "The engine found no mistakes or blunders.",
+  ]
+    .filter((l) => l !== null)
+    .join("\n");
+}
+
+/** The player's message in a review: a question, with the move they are looking at. */
+export function reviewQuestionText(question: string, ply: number, sans: string[], fen: string): string {
+  const at = ply === 0 ? "the starting position" : `after ${Math.floor((ply - 1) / 2) + 1}${(ply - 1) % 2 ? "..." : "."} ${sans[ply - 1]}`;
+  return `The player asks (looking at the position ${at}, FEN ${fen}): ${question}`;
+}
+
+export const COACH_ME_TEXT = "Coach me on this game: go through my mistakes and the turning points, and what I should take from them.";

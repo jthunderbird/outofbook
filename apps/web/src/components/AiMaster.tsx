@@ -2,16 +2,16 @@
 // It speaks only after the player's mistake or blunder (the game pauses while it
 // answers) and whenever the player asks. One conversation per game, through our
 // API with the key saved on the user's profile.
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { Loader2, Send, Sparkles } from "lucide-react";
-import { coachProfileText, mistakeTurnText, questionTurnText, type CoachProfile, type MistakeFacts } from "@outofbook/core/coach";
-import { streamClaude, type ClaudeTurn } from "../lib/claude";
+import { COACH_ME_TEXT, coachProfileText, mistakeTurnText, questionTurnText, reviewQuestionText, type CoachProfile, type MistakeFacts } from "@outofbook/core/coach";
+import { streamClaude, type ClaudeKind, type ClaudeTurn } from "../lib/claude";
 import { ReportAi } from "./ReportAi";
 import { Alert, Card, Input } from "./ui";
 
 export interface CoachNote {
   id: number;
-  kind: "mistake" | "question";
+  kind: "mistake" | "question" | "summary";
   ply?: number; // the mistake's ply
   label: string; // "12. Qh5 (mistake)" or the question
   text: string;
@@ -25,12 +25,14 @@ export interface AiMasterOptions {
   onText?: (note: CoachNote, done: boolean) => void;
 }
 
-export function useAiMaster({ profile, onText }: AiMasterOptions) {
+/**
+ * One conversation with the AI Master: notes as they stream in. `opening` is put before the
+ * first turn (the player's profile, or the game under review); later turns build on the answers.
+ */
+function useConversation(kind: ClaudeKind, opening: () => string, onText?: (note: CoachNote, done: boolean) => void) {
   const [notes, setNotes] = useState<CoachNote[]>([]);
   const turns = useRef<ClaudeTurn[]>([]);
-  const seen = useRef(0); // moves of the game the coach has been told about
   const nextId = useRef(1);
-  const asked = useRef(new Set<number>()); // plies already sent as mistakes
   const busy = notes.some((n) => n.busy);
   const cb = useRef(onText);
   cb.current = onText;
@@ -43,10 +45,10 @@ export function useAiMaster({ profile, onText }: AiMasterOptions) {
       setNotes((ns) => (ns.some((x) => x.id === id) ? ns.map((x) => (x.id === id ? n : x)) : [...ns, n]));
     };
     put(cur);
-    const content = turns.current.length ? text : `${coachProfileText(profile())}\n\n${text}`;
+    const content = turns.current.length ? text : `${opening()}\n\n${text}`;
     const convo: ClaudeTurn[] = [...turns.current, { role: "user", content }];
     try {
-      const r = await streamClaude("coach", convo, (soFar) => {
+      const r = await streamClaude(kind, convo, (soFar) => {
         put({ ...cur, text: soFar });
         cb.current?.(cur, false);
       });
@@ -57,6 +59,17 @@ export function useAiMaster({ profile, onText }: AiMasterOptions) {
     }
     cb.current?.(cur, true);
   };
+  const reset = () => {
+    turns.current = [];
+    setNotes([]);
+  };
+  return { notes, busy, send, reset };
+}
+
+export function useAiMaster({ profile, onText }: AiMasterOptions) {
+  const { notes, busy, send, reset } = useConversation("coach", () => coachProfileText(profile()), onText);
+  const seen = useRef(0); // moves of the game the coach has been told about
+  const asked = useRef(new Set<number>()); // plies already sent as mistakes
 
   return {
     notes,
@@ -77,18 +90,42 @@ export function useAiMaster({ profile, onText }: AiMasterOptions) {
     hasAsked: (ply: number) => asked.current.has(ply),
     noteFor: (ply: number) => notes.find((n) => n.kind === "mistake" && n.ply === ply),
     reset() {
-      turns.current = [];
+      reset();
       seen.current = 0;
       asked.current.clear();
-      setNotes([]);
     },
   };
 }
 
 export type AiMaster = ReturnType<typeof useAiMaster>;
 
+/** The AI Master in game review: "Coach me on this game" (one call over the whole game), then questions about any move. */
+export function useReviewCoach(game: () => string) {
+  const { notes, busy, send } = useConversation("review", game);
+  return {
+    notes,
+    busy,
+    coachMe: () => void send(COACH_ME_TEXT, { kind: "summary", label: "The game, move by move" }),
+    ask: (q: string, ply: number, sans: string[], fen: string) => void send(reviewQuestionText(q, ply, sans, fen), { kind: "question", label: q }),
+  };
+}
+
 /** The coach's notes in game order, with a box to ask the AI Master anything. */
-export function CoachPanel({ ai, onAsk, onJump, listening }: { ai: AiMaster; onAsk: (q: string) => void; onJump: (ply: number) => void; listening?: boolean }) {
+export function CoachPanel({
+  ai,
+  onAsk,
+  onJump,
+  listening,
+  intro = "Quiet while you play well. The AI Master speaks up after a mistake or a blunder, and answers whatever you ask.",
+  actions,
+}: {
+  ai: { notes: CoachNote[]; busy: boolean };
+  onAsk: (q: string) => void;
+  onJump: (ply: number) => void;
+  listening?: boolean;
+  intro?: string;
+  actions?: ReactNode;
+}) {
   const [q, setQ] = useState("");
   const submit = () => {
     if (!q.trim() || ai.busy) return;
@@ -102,7 +139,8 @@ export function CoachPanel({ ai, onAsk, onJump, listening }: { ai: AiMaster; onA
         <div className="ui-h2 flex-1">AI Master</div>
         {ai.busy && <Loader2 size={14} className="animate-spin text-muted" />}
       </div>
-      {!ai.notes.length && <div className="text-sm text-muted">Quiet while you play well. The AI Master speaks up after a mistake or a blunder, and answers whatever you ask.</div>}
+      {!ai.notes.length && <div className="text-sm text-muted">{intro}</div>}
+      {actions && <div className="mt-2 mb-1">{actions}</div>}
       <div className="flex max-h-[24rem] flex-col gap-3 overflow-y-auto">
         {ai.notes.map((n) => (
           <div key={n.id} className="text-sm" data-testid="coach-note">

@@ -37,7 +37,7 @@ import { BAD_VERDICTS, type MoveStat, type PosEval, type RawGame, type Repertoir
 import type { Arrow } from "./components/Board";
 import { BookExplorer, type ExploreTarget } from "./components/BookExplorer";
 import { GameReview } from "./components/GameReview";
-import { GamesView } from "./components/GamesView";
+import { ReviewView } from "./components/ReviewView";
 import { ImportPanel } from "./components/ImportPanel";
 import { MoveLists } from "./components/MoveLists";
 import { OpeningsView } from "./components/OpeningsView";
@@ -73,7 +73,7 @@ const TITLES: Record<View, [string, string]> = {
   outofbook: ["Out of book", "Where you left the named lines"],
   whocares: ["Book? Who cares", "Great moves nobody has named yet"],
   openings: ["Who left the book", "You or your opponent, per opening"],
-  games: ["Games", "Your imported games"],
+  games: ["Review", "Your latest Lichess games, or your imported ones, to review"],
   play: ["Train", "Drill your repertoire against Maia, Stockfish or the AI Master"],
   lichess: ["Play on Lichess", "Real games, no assistance"],
   review: ["Game review", "One game against your repertoire"],
@@ -347,7 +347,7 @@ export default function App() {
 
   const reviewExtra = useCallback(
     (g: RawGame) => {
-      setExtraGames((x) => [g, ...x]);
+      setExtraGames((x) => [g, ...x.filter((y) => y.id !== g.id)]);
       openGame(g.id);
     },
     [openGame],
@@ -380,7 +380,7 @@ export default function App() {
     { id: "outofbook", label: "Out of book", icon: SignpostBig, group: "Analyze", disabled: !model },
     { id: "whocares", label: "Book? Who cares", icon: Gem, group: "Analyze", disabled: !model },
     { id: "openings", label: "Who left the book", short: "Who left", icon: DoorOpen, group: "Analyze", disabled: !model },
-    { id: "games", label: "Games", icon: ListOrdered, group: "Analyze", disabled: !model },
+    { id: "games", label: "Review", icon: ListOrdered, group: "Analyze", disabled: !model && !token },
     { id: "play", label: "Train", short: "Train", icon: Bot, group: "Play" },
     { id: "lichess", label: "Play on Lichess", short: "Lichess", icon: LichessIcon, group: "Play" },
     ...(reviewGame ? [{ id: "review", label: `${reviewGame.white} vs ${reviewGame.black}`, short: "Review", icon: FileSearch, group: "Game" as const, onClose: () => history.back() }] : []),
@@ -406,7 +406,7 @@ export default function App() {
       [/who left|leave the book|leaves the book/, "openings"],
       [/out of book|off book|deviat/, "outofbook"],
       [/mistake|blunder|wrong|error|inaccura/, "mistakes"],
-      [/\bgames?\b|history/, "games"],
+      [/\bgames?\b|history|\breview/, "games"],
       [/\bbots?\b|maia|stockfish|drill|practi/, "play"],
       [/lichess|rated|seek|challenge/, "lichess"],
       [/tree|repertoire|line/, "repertoire"],
@@ -559,7 +559,8 @@ export default function App() {
   );
 
   let view: ReactNode = null;
-  if (analyseView && !model) view = welcome;
+  // Review works without loaded games once logged in: it loads the latest games itself.
+  if (analyseView && !model && !(tab === "games" && token)) view = welcome;
   else if (tab === "overview" && model)
     view = (
       <Overview
@@ -603,7 +604,8 @@ export default function App() {
       />
     );
   else if (model && tab === "openings") view = <OpeningsView openings={model.openings} colors={colors} minGames={minGames} evalOf={evalOf} onSelect={select} onExplore={openExplore} />;
-  else if (model && tab === "games") view = <GamesView games={games} model={model} colors={colors} onOpen={openGame} />;
+  else if (tab === "games" && (model || token))
+    view = <ReviewView games={games} model={model} colors={colors} token={token} username={username} onLogin={login} onOpenImported={openGame} onOpenLatest={reviewExtra} />;
   else if (tab === "play") view = <PlayBot model={model} start={botStart} depth={Math.min(settings.depth, 14)} onReview={reviewExtra} summary={() => repertoireSummary(model, verdict, evalOf)} />;
   else if (tab === "review" && reviewGame)
     view = (
@@ -621,6 +623,7 @@ export default function App() {
           saveSettings(s);
         }}
         onPractice={(color, ucis) => (setBotStart({ color, ucis }), setTab("play"))}
+        repertoireSummary={model && model.metrics.games ? () => repertoireSummary(model, verdict, evalOf) : undefined}
       />
     );
 
